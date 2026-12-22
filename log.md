@@ -7,7 +7,7 @@
 | 1 | 2026-10-22 | Baseline: top 10 by 6m-1m momentum, monthly, 20 bps/side, 40 large caps, 2010-2026 | Mom net: CAGR 20.1%, Sharpe 1.03, MaxDD -30.2%. Trend-filter variant: 13.0%, 0.84, -30.4%. SPY: 14.9%, 0.91, -33.7% | Baseline kept; trend filter rejected | Survivorship-biased universe. Turnover 6.8x/yr |
 | 2 | 2026-10-22 | Added equal-weight universe benchmark (no strategy change) | EW universe: CAGR 18.1%, Sharpe 1.10, MaxDD -31.5% | Kept as benchmark | Most of the gap vs SPY is the stock list. Momentum Sharpe not better than EW. EW line assumes zero costs |
 
-
+Strategy versions tried: 2 (momentum, momentum with trend filter)
 
 ## Decisions and rejected ideas
  
@@ -21,4 +21,4 @@ Beating SPY alone is not evidence of anything, because the universe is hindsight
  
 ## Holdout
  
-`HOLDOUT_START = "2024-01-01"` (to be added to `config.py`). Do not evaluate model results on data after this date until the final holdout stage.
+`HOLDOUT_START = "2024-01-01"` is set in `config.py`. `get_prices()` drops every date from then on unless it is called with `final=True`, which only the final check may do. Experiments 1 and 2 were run before this lock and saw 2024 to October 2026, so the holdout is unseen for the ML model but not for momentum or equal weight.

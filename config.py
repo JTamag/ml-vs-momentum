@@ -7,6 +7,10 @@ FIG_DIR = ROOT / "figures"
 
 START = "2010-01-01"
 
+# Final test period. get_prices() drops every date from here on unless called with
+# final=True, which only the one-off final check may do.
+HOLDOUT_START = "2024-01-01"
+
 #Research benchmark, since spy is not available in EU we will watch it but map to VUAA
 
 BENCHMARK = "SPY"

@@ -17,12 +17,16 @@ Monthly top-10 momentum on 40 large caps, 2010–2026, 20 bps per side:
 
 \*No costs applied.
 
+These figures run to October 2026 and were made before the test period was locked. A run today stops at the end of 2023.
+
 - Momentum does not beat simply holding all 40 stocks equally on a risk-adjusted basis.
 - Most of the edge over SPY comes from the stock list: these are today's large caps, picked with hindsight.
 - The trend filter was rejected: it cost about 7 points of CAGR and did not reduce drawdown.
 - Next: an ML ranker has to beat equal-weight and plain momentum, net of costs, on data held out from 2024 onwards.
 
 ## Setup
+Needs Python 3.11 or newer (pandas 3).
+
     python -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
     pip install -r requirements.txt
 

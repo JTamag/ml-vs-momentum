@@ -1,19 +1,29 @@
 """Download and cache daily adjusted close prices"""
 import pandas as pd
 
-from config import BENCHMARK, DATA_DIR, START, UNIVERSE
+from config import BENCHMARK, DATA_DIR, HOLDOUT_START, START, UNIVERSE
 
 CACHE = DATA_DIR / "prices.csv"
 
-def get_prices(refresh:bool = False) -> pd.DataFrame:
+
+def _before_holdout(prices: pd.DataFrame, final: bool) -> pd.DataFrame:
+    """Drop every date from HOLDOUT_START on, unless this is the final check."""
+    if final:
+        return prices
+    return prices.loc[prices.index < pd.Timestamp(HOLDOUT_START)]
+
+
+def get_prices(refresh: bool = False, final: bool = False) -> pd.DataFrame:
     """Adjusted close prices, one column per ticker
     The first call downloads from Yahoo Finance and caches to data/prices.csv.
-    Later calls read the cache. Pass refresh=True to re-download
+    Later calls read the cache. Pass refresh=True to re-download.
+    The cache keeps every date, but only dates before HOLDOUT_START are returned
+    unless final=True.
     """
 
     tickers = sorted(set(UNIVERSE + [BENCHMARK]))
     if CACHE.exists() and not refresh:
-        return pd.read_csv(CACHE,index_col=0,parse_dates=True)
+        return _before_holdout(pd.read_csv(CACHE, index_col=0, parse_dates=True), final)
 
     import yfinance as yf # imported here so the rest of the code works
 
@@ -31,4 +41,4 @@ def get_prices(refresh:bool = False) -> pd.DataFrame:
         print(f"Warning: no data for {failed}")
     DATA_DIR.mkdir(exist_ok=True)
     prices.to_csv(CACHE)
-    return prices
+    return _before_holdout(prices, final)
