@@ -124,6 +124,8 @@ python walkforward.py --model ridge      # or lightgbm; add --save <name> --note
 - `report.py`       the plan's report for a model: rank correlation, fifths, costs, without the best stock, 90% ranges
 - `walkforward.py`  retrain each December on earlier months only; runs a model with its
                     report (`--model`), or checks that momentum through it matches the backtest
+- `final_check.py`  step 7: every strategy once on January 2024 onwards (`--rehearsal` first);
+                    the only script that reads prices from 2024 on, and it refuses a second run
 - `experiment.py`   automatic experiment tracking and snapshot saving
 - `log.md`          log of every idea tried and rejected
 - `results/`        saved experiment runs and index

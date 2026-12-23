@@ -17,6 +17,7 @@ results/coverage/
 
 # scratch output, overwritten on every run
 figures/
+results/final_check_rehearsal/
 
 # editor / OS
 .vscode/

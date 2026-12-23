@@ -189,38 +189,6 @@ def test_momentum_through_the_walk_forward_test_matches_the_backtest(monkeypatch
 
 # Running a model as an experiment (step 6)
 
-@pytest.fixture
-def member_history(tmp_path, monkeypatch):
-    """Made-up member prices from 2006 to mid-2024 in a temporary folder, so the full 2013-2023
-    schedule runs without the real data; results are saved to a temporary folder too."""
-    import matplotlib
-    matplotlib.use("Agg")
-    import config as C
-    import data as D
-    import experiment as E
-    import inference as I
-    import universe as U
-    monkeypatch.setattr(D, "PRICES_DIR", tmp_path / "member_prices")
-    days = pd.bdate_range("2006-12-01", "2024-06-28")
-    rng = np.random.default_rng(3)
-    tickers = [f"C{i:02d}" for i in range(25)]
-    for name in tickers + ["SPY", "RSP"]:
-        adj = 100 * np.cumprod(1 + rng.normal(0.0003, 0.015, len(days)))
-        volume = rng.uniform(5e5, 2e6, len(days))
-        D.write_price_file(name, pd.DataFrame({"adj_close": adj, "close": adj, "volume": volume}, index=days), "yahoo")
-    symbols = pd.DataFrame([{"company_id": t, "name": t, "index_ticker": t, "start_date": "2005-01-03",
-                             "end_date": "", "source": "yahoo", "source_symbol": t, "note": ""} for t in tickers])
-    symbols[U.COLUMNS].to_csv(tmp_path / "symbols.csv", index=False)
-    monkeypatch.setattr(U, "SYMBOLS_FILE", tmp_path / "symbols.csv")
-    monkeypatch.setattr(C, "TOP_N", 5)
-    monkeypatch.setattr(I, "RESAMPLES", 100)
-    monkeypatch.setattr(C, "ROOT", tmp_path)                             # results are saved here
-    monkeypatch.setattr(E, "RESULTS", tmp_path / "results")
-    monkeypatch.setattr(E, "RUNS_LOG", tmp_path / "results" / "runs.csv")
-    monkeypatch.setattr(E, "_data_fingerprint", lambda: "made-up")
-    return tmp_path
-
-
 def test_a_model_runs_through_2013_to_2023_and_is_saved(member_history, capsys):
     import json
     WF.main(["--model", "ridge", "--save", "ridge test", "--note", "made-up prices"])
