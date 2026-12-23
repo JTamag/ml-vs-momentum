@@ -1,0 +1,21 @@
+{
+  "replay_of": [
+    "exp_003_sp500_members",
+    "exp_004_ridge",
+    "exp_005_lightgbm",
+    "final_check"
+  ],
+  "same_tables_as_saved": true,
+  "sharpe": "daily returns minus cash (the RF column of Kenneth French's daily factors)",
+  "cash_file_ends": "2026-10-30",
+  "days_with_the_last_cash_rate": 20,
+  "first_day": "2013-01-03",
+  "last_day": "2026-11-30",
+  "days": 3497,
+  "top_n": 50,
+  "cost_bps_per_side": 20,
+  "resamples": 10000,
+  "run_date": "2026-12-23",
+  "git_commit": "8e3953a",
+  "data_fingerprint": "7750f3d40b40"
+}

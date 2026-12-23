@@ -1,0 +1,13 @@
+run,strategy,versus,sharpe_diff,sharpe_low,sharpe_high,cagr_diff,cagr_low,cagr_high,block_days,resamples,seed
+exp_003_sp500_members,Momentum (with costs),Equal weight (with costs),-0.0954,-0.3855,0.1605,-0.0114,-0.0656,0.0428,21,10000,0
+exp_003_sp500_members,Momentum (with costs),Buy & hold SPY,-0.1867,-0.4737,0.0745,-0.0229,-0.0757,0.0327,21,10000,0
+exp_003_sp500_members,Momentum (with costs),Buy & hold RSP,-0.0896,-0.3779,0.1635,-0.0089,-0.0624,0.0446,21,10000,0
+exp_004_ridge,Ridge (20 bps),Equal weight (with costs),-0.2577,-0.4379,-0.1048,-0.0416,-0.0801,0.0018,21,10000,0
+exp_004_ridge,Ridge (20 bps),Momentum (with costs),-0.1623,-0.4821,0.1677,-0.0302,-0.1045,0.0495,21,10000,0
+exp_005_lightgbm,LightGBM (20 bps),Equal weight (with costs),-0.3515,-0.5432,-0.1952,-0.0653,-0.0997,-0.0291,21,10000,0
+exp_005_lightgbm,LightGBM (20 bps),Momentum (with costs),-0.2561,-0.5925,0.0870,-0.0539,-0.1291,0.0234,21,10000,0
+final_check,Momentum (with costs),Equal weight (with costs),-0.1163,-0.8730,0.6142,0.0235,-0.1521,0.2316,21,10000,0
+final_check,Ridge (20 bps),Equal weight (with costs),-0.3726,-0.8666,0.0576,-0.0532,-0.1357,0.0332,21,10000,0
+final_check,Ridge (20 bps),Momentum (with costs),-0.2564,-1.1055,0.5456,-0.0768,-0.3077,0.1290,21,10000,0
+final_check,LightGBM (20 bps),Equal weight (with costs),-0.3505,-0.7889,0.0421,-0.0513,-0.1193,0.0237,21,10000,0
+final_check,LightGBM (20 bps),Momentum (with costs),-0.2342,-1.0796,0.5899,-0.0748,-0.2971,0.1220,21,10000,0

@@ -10,31 +10,32 @@ Neither model beat equal weight or momentum after costs. Both did worse than sim
 every member equally, in the 2013-2023 walk-forward test and again in a final check on
 2024-2026 that was run once. The rule was fixed before any result: a model counts as better
 only if its Sharpe ratio after costs beats both equal weight and momentum, with both 90%
-ranges fully above zero.
+ranges fully above zero. The Sharpe ratio is the yearly return on top of cash, divided by how much
+that return swings.
 
 **Walk-forward test, January 2013 to December 2023** (models retrained each December on
 earlier months only; top 50 stocks, monthly, 20 bps per side):
 
 | Strategy, after costs | CAGR | Sharpe | Max drawdown | Sharpe minus equal weight [90% range] | Sharpe minus momentum [90% range] |
 |---|---:|---:|---:|---|---|
-| Ridge | 8.1% | 0.46 | -46.8% | -0.27 [-0.45, -0.12] | -0.17 [-0.49, +0.16] |
-| LightGBM | 5.7% | 0.37 | -43.5% | -0.36 [-0.55, -0.20] | -0.26 [-0.59, +0.08] |
-| Momentum (6 months, skipping the last) | 11.1% | 0.63 | -34.1% | -0.10 [-0.39, +0.16] | |
-| Equal weight | 12.2% | 0.73 | -39.7% | | |
-| Buy & hold SPY | 13.4% | 0.82 | -33.7% | | |
-| Buy & hold RSP (equal-weight S&P 500 fund) | 12.0% | 0.72 | -39.0% | | |
+| Ridge | 8.1% | 0.41 | -46.8% | -0.26 [-0.44, -0.10] | -0.16 [-0.48, +0.17] |
+| LightGBM | 5.7% | 0.32 | -43.5% | -0.35 [-0.54, -0.20] | -0.26 [-0.59, +0.09] |
+| Momentum (6 months, skipping the last) | 11.1% | 0.57 | -34.1% | -0.10 [-0.39, +0.16] | |
+| Equal weight | 12.2% | 0.67 | -39.7% | | |
+| Buy & hold SPY | 13.4% | 0.76 | -33.7% | | |
+| Buy & hold RSP (equal-weight S&P 500 fund) | 12.0% | 0.66 | -39.0% | | |
 
 **Final check, 3 January 2024 to 30 November 2026**, run once with nothing changed
 (models retrained in December 2023, 2024 and 2025):
 
 | Strategy, after costs | CAGR | Sharpe | Max drawdown | Sharpe minus equal weight [90% range] | Sharpe minus momentum [90% range] |
 |---|---:|---:|---:|---|---|
-| Ridge | 8.0% | 0.49 | -20.5% | -0.46 [-0.97, -0.03] | -0.19 [-1.05, +0.62] |
-| LightGBM | 8.2% | 0.55 | -22.0% | -0.40 [-0.84, -0.01] | -0.14 [-0.98, +0.70] |
-| Momentum | 15.6% | 0.69 | -24.6% | -0.27 [-1.04, +0.48] | |
-| Equal weight | 13.3% | 0.95 | -17.7% | | |
-| Buy & hold SPY | 17.6% | 1.09 | -18.8% | | |
-| Buy & hold RSP | 13.4% | 0.96 | -17.8% | | |
+| Ridge | 8.0% | 0.26 | -20.5% | -0.37 [-0.87, +0.06] | -0.26 [-1.11, +0.55] |
+| LightGBM | 8.2% | 0.28 | -22.0% | -0.35 [-0.79, +0.04] | -0.23 [-1.08, +0.59] |
+| Momentum | 15.6% | 0.51 | -24.6% | -0.12 [-0.87, +0.61] | |
+| Equal weight | 13.3% | 0.63 | -17.7% | | |
+| Buy & hold SPY | 17.6% | 0.80 | -18.8% | | |
+| Buy & hold RSP | 13.4% | 0.64 | -17.8% | | |
 
 - **The models could not rank stocks.** Out of sample, the average monthly rank correlation
   between a model's scores and next month's returns was +0.001 for ridge (t-statistic 0.05)
@@ -43,12 +44,14 @@ earlier months only; top 50 stocks, monthly, 20 bps per side):
 - **Their favourite stocks did not do best.** Split into fifths by score, the fifth ridge liked
   least returned the most (+15.5% a year before costs) and LightGBM's top fifth returned the
   least (+10.6%).
-- **Costs made it worse.** The models replaced most of their 50 stocks 15 to 18 times a year,
+- **Costs made it worse.** The models changed about 60 to 75% of the portfolio each month,
   which cost 3 to 4 points a year at 20 bps. Before costs they still trailed equal weight.
 - **Relationships changed between eras.** Ridge learnt from 2008-2012 to avoid recent winners
   and volatile stocks, and kept that tilt for years; the stocks it liked least did best.
 - **Momentum showed no edge either.** Against equal weight its range includes zero in both periods.
-- **The final check agrees with the walk-forward.** It is consistent with it, but not proof.
+- **The final check points the same way, but is not proof.** Both models trailed equal weight
+  again, but over less than three years the ranges are wide and just include zero, so bad luck
+  cannot be ruled out. The 2013-2023 ranges are fully below zero.
 - **How small a gain could these tests see?** About 0.24 of Sharpe over 2013-2023 and 0.46 over
   2024-2026. A smaller real improvement would show up as "no evidence".
 
@@ -57,10 +60,10 @@ earlier months only; top 50 stocks, monthly, 20 bps per side):
 ## How a hand-picked list flatters a strategy
 
 The first version of this project tested top-10 momentum on 40 of today's large caps, picked
-with hindsight, over 2010-2026: 20.1% a year with a Sharpe of 1.03, against 14.9% and 0.91
-for SPY. On the companies that were really in the S&P 500 each day, including the ones that
-later left, the same idea made 11.1% with a Sharpe of 0.63 over 2013-2023. The periods differ
-a little, but most of the gap is the list: stocks that are large today are the ones that went up.
+with hindsight, over 2010-2026: 20.1% a year, against 14.9% for SPY. On the companies that were
+really in the S&P 500 each day, including the ones that later left, the same idea made 11.1% a
+year over 2013-2023, against 13.4% for SPY. The periods differ a little, but most of the gap is
+the list: stocks that are large today are the ones that went up.
 
 ## The data
 
@@ -103,6 +106,9 @@ Checks on the data:
   loses 100%.
 - **Ranges:** 10,000 resamples of 21-day blocks of daily returns, the same days for both
   strategies, 5th to 95th percentile.
+- **Cash:** the Sharpe ratio uses daily returns minus the Treasury bill rate in Kenneth French's
+  daily factors. The saved tables of experiments 1 to 5 and the final check do not subtract it.
+  The tables above do: they are the same runs, rebuilt exactly, from `results/replay/`.
 - **Experiments tried:** six runs in total, all in `results/runs.csv` and `log.md`. They cover
   five strategy versions (momentum on the 40 stocks, the same with a trend filter, momentum on
   the index members, ridge and LightGBM) and the final check.
@@ -177,8 +183,8 @@ GitHub Actions runs them on every push.
 - `charts.py`       draws the pictures from the saved results, all in one style (no prices needed)
 - `experiment.py`   experiment tracking and snapshot saving
 - `log.md`          every idea tried, its result and whether it was kept
-- `results/`        saved runs, `runs.csv` and the final check
-- `docs/`           the coverage chart
+- `results/`        saved runs, `runs.csv`, the final check and the replay's daily results
+- `docs/`           the coverage chart and what $10,000 became with each strategy
 
 ## Known limitations
 - 49 of 890 member companies have no free price data, mostly ones that left in 2008-2010
