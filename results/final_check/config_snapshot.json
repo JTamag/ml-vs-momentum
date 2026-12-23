@@ -1,0 +1,109 @@
+{
+  "models": {
+    "Ridge": {
+      "retrain_days": [
+        "2023-12-29",
+        "2024-12-31",
+        "2025-12-31"
+      ],
+      "learnt": {
+        "2023-12-29": {
+          "ret_12m": 0.0014,
+          "ret_6m": -0.0034,
+          "ret_3m": -0.0165,
+          "ret_1m": -0.0212,
+          "volatility": -0.0216,
+          "beta": 0.0228,
+          "max_gain": -0.0012,
+          "from_high": 0.009,
+          "trading_value": -0.0036,
+          "volume_trend": 0.0038
+        },
+        "2024-12-31": {
+          "ret_12m": 0.0062,
+          "ret_6m": -0.0036,
+          "ret_3m": -0.0206,
+          "ret_1m": -0.0183,
+          "volatility": -0.0215,
+          "beta": 0.0255,
+          "max_gain": -0.0018,
+          "from_high": 0.0104,
+          "trading_value": -0.0034,
+          "volume_trend": 0.0015
+        },
+        "2025-12-31": {
+          "ret_12m": 0.0051,
+          "ret_6m": -0.0013,
+          "ret_3m": -0.0222,
+          "ret_1m": -0.0168,
+          "volatility": -0.017,
+          "beta": 0.0232,
+          "max_gain": 0.0009,
+          "from_high": 0.0113,
+          "trading_value": -0.0002,
+          "volume_trend": 0.0013
+        }
+      },
+      "rank_correlation": {
+        "months": 34.0,
+        "average": 0.0034,
+        "months_positive": 0.5588,
+        "t_stat": 0.1464
+      },
+      "fifths_before_costs": {
+        "fifth 1 (lowest)": 0.1518,
+        "fifth 2": 0.1524,
+        "fifth 3": 0.1379,
+        "fifth 4": 0.1002,
+        "fifth 5 (highest)": 0.1297
+      },
+      "best_stock": "APP"
+    },
+    "LightGBM": {
+      "retrain_days": [
+        "2023-12-29",
+        "2024-12-31",
+        "2025-12-31"
+      ],
+      "learnt": {
+        "2023-12-29": [
+          31,
+          1000
+        ],
+        "2024-12-31": [
+          7,
+          1000
+        ],
+        "2025-12-31": [
+          15,
+          1000
+        ]
+      },
+      "rank_correlation": {
+        "months": 34.0,
+        "average": 0.0099,
+        "months_positive": 0.5294,
+        "t_stat": 0.557
+      },
+      "fifths_before_costs": {
+        "fifth 1 (lowest)": 0.1017,
+        "fifth 2": 0.1661,
+        "fifth 3": 0.1397,
+        "fifth 4": 0.1343,
+        "fifth 5 (highest)": 0.1321
+      },
+      "best_stock": "CRWD"
+    }
+  },
+  "period": "2024-01-03 to 2026-11-30",
+  "first_decision": "2023-12-29",
+  "last_decision": "2026-10-30",
+  "final": true,
+  "top_n": 50,
+  "cost_bps_per_side": 20,
+  "resamples": 10000,
+  "average_members": 503.0,
+  "run_date": "2026-12-23",
+  "git_commit": "b1f7eb2",
+  "data_fingerprint": "7750f3d40b40"
+}

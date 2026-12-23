@@ -1,0 +1,28 @@
+FINAL CHECK, run once
+Period: 2024-01-03 to 2026-11-30; first decision 2023-12-29; models retrained each December from 2023 on earlier months only
+Universe: S&P 500 members of each day, including companies that left | Top 50 | cost 20 bps per side
+
+                            CAGR    Vol Sharpe   MaxDD Turnover/yr
+Ridge (no costs)           11.2%  19.2%   0.65  -19.2%       14.6x
+Ridge (10 bps)              9.6%  19.2%   0.57  -19.8%       14.6x
+Ridge (20 bps)              8.0%  19.2%   0.49  -20.5%       14.6x
+Ridge (40 bps)              4.9%  19.3%   0.34  -21.8%       14.6x
+LightGBM (no costs)        12.0%  16.7%   0.76  -20.7%       17.5x
+LightGBM (10 bps)          10.1%  16.7%   0.66  -21.4%       17.5x
+LightGBM (20 bps)           8.2%  16.7%   0.55  -22.0%       17.5x
+LightGBM (40 bps)           4.4%  16.8%   0.34  -23.4%       17.5x
+Momentum (no costs)        17.9%  26.1%   0.76  -24.3%        9.6x
+Momentum (with costs)      15.6%  26.1%   0.69  -24.6%        9.6x
+Equal weight (with costs)  13.3%  14.1%   0.95  -17.7%        1.1x
+Buy & hold SPY             17.6%  16.1%   1.09  -18.8%        0.3x
+Buy & hold RSP             13.4%  14.1%   0.96  -17.8%        0.3x
+
+Ridge: monthly rank correlation +0.003 over 34 months (t-statistic 0.15); fifths before costs, lowest to highest: +15.2%, +15.2%, +13.8%, +10.0%, +13.0%; best stock APP
+LightGBM: monthly rank correlation +0.010 over 34 months (t-statistic 0.56); fifths before costs, lowest to highest: +10.2%, +16.6%, +14.0%, +13.4%, +13.2%; best stock CRWD
+
+Differences with 90% ranges (10,000 resamples of 21-day blocks, seed 0):
+  Momentum (with costs) vs Equal weight (with costs): Sharpe -0.27 [-1.04, +0.48] (includes zero), yearly return +2.4% [-15.2%, +23.2%]
+  Ridge (20 bps) vs Equal weight (with costs): Sharpe -0.46 [-0.97, -0.03] (fully below zero), yearly return -5.3% [-13.6%, +3.3%]
+  Ridge (20 bps) vs Momentum (with costs): Sharpe -0.19 [-1.05, +0.62] (includes zero), yearly return -7.7% [-30.8%, +12.9%]
+  LightGBM (20 bps) vs Equal weight (with costs): Sharpe -0.40 [-0.84, -0.01] (fully below zero), yearly return -5.1% [-11.9%, +2.4%]
+  LightGBM (20 bps) vs Momentum (with costs): Sharpe -0.14 [-0.98, +0.70] (includes zero), yearly return -7.5% [-29.7%, +12.2%]
