@@ -192,6 +192,15 @@ def test_without_drift_the_new_backtest_matches_the_old_one():
     assert np.abs(new["turnover"] - old["turnover"]).max() < 1e-10
 
 
+def test_contributions_add_up_to_the_gross_returns():
+    prices = random_prices()
+    W = B.target_weights(prices, list(prices.columns), top_n=3, lookback=60, skip=10)
+    bt = B.backtest(prices, W, cost_bps=20, delay=2)
+    contribution = bt.attrs["contribution"]
+    assert list(contribution.index) == list(prices.columns)
+    assert contribution.sum() == pytest.approx(bt["gross"].sum(), abs=1e-12)
+
+
 def steady(prices_by_day: dict[str, list[float]]) -> pd.DataFrame:
     index = pd.bdate_range("2024-01-01", periods=len(next(iter(prices_by_day.values()))))
     return pd.DataFrame(prices_by_day, index=index, dtype=float)

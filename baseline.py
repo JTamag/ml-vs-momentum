@@ -132,6 +132,9 @@ def backtest(prices: pd.DataFrame, W: pd.DataFrame, cost_bps: float, delay: int,
     |target - weight| over stocks, not cash, and its cost comes off the next day's return.
     A holding whose prices stop becomes cash at no cost. drift=False keeps the weights at
     the targets every day, as the backtest did before step 3.
+
+    attrs["contribution"] gives each stock's weight times return, summed over the days: what
+    it added to the gross returns (summed, not compounded).
     """
     cols = list(W.columns)
     R, end = holding_returns(prices[cols], last_day, bankrupt)
@@ -156,8 +159,10 @@ def backtest(prices: pd.DataFrame, W: pd.DataFrame, cost_bps: float, delay: int,
 
     w = np.zeros(n)
     gross, net, turnover = np.zeros(T), np.zeros(T), np.zeros(T)
+    contribution = np.zeros(n)
     traded = 0.0
     for t in range(T):
+        contribution += w * r[t]
         g = float(w @ r[t])
         gross[t], turnover[t] = g, traded
         net[t] = g - traded * cost_bps / 1e4
@@ -169,7 +174,9 @@ def backtest(prices: pd.DataFrame, W: pd.DataFrame, cost_bps: float, delay: int,
         if t in trades:
             traded = float(np.abs(trades[t] - w).sum())
             w = trades[t].copy()
-    return pd.DataFrame({"gross": gross, "net": net, "turnover": turnover}, index=prices.index)
+    out = pd.DataFrame({"gross": gross, "net": net, "turnover": turnover}, index=prices.index)
+    out.attrs["contribution"] = pd.Series(contribution, index=cols)
+    return out
 
 
 def departures(members: pd.DataFrame, reasons: dict[str, str]) -> tuple[dict, set]:
