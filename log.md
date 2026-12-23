@@ -7,8 +7,9 @@
 | 1 | 2026-10-22 | Baseline: top 10 by 6m-1m momentum, monthly, 20 bps/side, 40 large caps, 2010-2026 | Mom net: CAGR 20.1%, Sharpe 1.03, MaxDD -30.2%. Trend-filter variant: 13.0%, 0.84, -30.4%. SPY: 14.9%, 0.91, -33.7% | Baseline kept; trend filter rejected | Survivorship-biased universe. Turnover 6.8x/yr |
 | 2 | 2026-10-22 | Added equal-weight universe benchmark (no strategy change) | EW universe: CAGR 18.1%, Sharpe 1.10, MaxDD -31.5% | Kept as benchmark | Most of the gap vs SPY is the stock list. Momentum Sharpe not better than EW. EW line assumes zero costs |
 | 3 | 2026-12-23 | Universe is now each day's S&P 500 members, including companies that left; top 50 by 6m-1m momentum, monthly, 2-day delay, 20 bps/side, 2013-2023 | Mom net: CAGR 11.1%, Sharpe 0.63, MaxDD -34.1%. EW: 12.2%, 0.73, -39.7%. SPY: 13.4%, 0.82, -33.7%. RSP: 12.0%, 0.72, -39.0% | Kept as the bar | Momentum minus EW: Sharpe -0.10 [90%: -0.39, +0.16], yearly return -1.1% [-6.6%, +4.3%]; every range includes zero. Costs take 2.2 points a year (turnover 9.9x/yr). French correlation 0.85. 49 of 890 companies have no prices |
+| 4 | 2026-12-23 | Ridge (penalty 1.0, no intercept) on the ten ranked inputs, retrained each December 2012-2022 on earlier months only (walk-forward), top 50, 20 bps/side, 2013-2023 | Ridge (20 bps): CAGR 8.1%, Sharpe 0.46, MaxDD -46.8%. EW: 12.2%, 0.73. Momentum: 11.1%, 0.63 | Rejected (plan's verdict: no evidence that the model helps) | Monthly rank correlation +0.001 (t 0.05), above zero in 47% of months. Fifths, lowest to highest: +15.5%, +12.1%, +10.6%, +11.6%, +11.6%. Ridge minus EW: Sharpe -0.27 [90%: -0.45, -0.12], fully below zero; minus momentum: -0.17 [-0.49, +0.16]. Turnover 14.8x/yr; 11.3% before costs, 4.9% at 40 bps. Without DRI (best stock): 8.0%. Weights kept the 2008-2012 pattern (12m minus 6m, avoid volatility) for years |
 
-Strategy versions tried: 3 (momentum top 10, momentum with trend filter, momentum top 50 on the index members)
+Strategy versions tried: 4 (momentum top 10, momentum with trend filter, momentum top 50 on the index members, ridge on the ten inputs)
 
 ## Decisions and rejected ideas
  
