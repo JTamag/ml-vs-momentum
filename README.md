@@ -36,8 +36,8 @@ Needs Python 3.11 or newer (pandas 3).
 
 The tests run on synthetic prices (no download) and cover the momentum signal,
 month-end rebalancing, the execution delay that prevents look-ahead, trading
-costs, performance metrics and experiment tracking. GitHub Actions runs them on
-every push.
+costs, drifting weights, companies that leave the index, performance metrics and
+experiment tracking. GitHub Actions runs them on every push.
 
 ## Run (from this folder)
 
@@ -48,9 +48,14 @@ python explore.py
 ```
 
 ### 2. Run the baseline backtest (interactive check)
-Runs the monthly top-N momentum baseline, trend filter, and benchmarks without saving:
+Runs the monthly top-N momentum baseline, trend filter, and benchmarks without saving.
+It picks from the S&P 500 members of each day, so it needs the member prices from
+step 4 below. Weights drift between month-ends, costs are paid on the real trades, a
+company bought out becomes cash at its last price in the index, and a bankruptcy
+whose prices stop loses 100%:
 ```powershell
 python baseline.py
+python baseline.py --rsp-check   # our equal-weight S&P 500 against the RSP fund, 2013-2023
 ```
 
 ### 3. Record an experiment
@@ -105,8 +110,9 @@ ignores, because Tiingo's data may not be shared.
 - `results/`        saved experiment runs and index
 
 ## Known limitations (keep this list honest and growing)
-- Universe = today's large caps, so survivorship bias inflates results.
-- Flat cost per side, weights not drifted between rebalances, no taxes.
+- The S&P 500 members of each day, including companies that left, but 49 of 890
+  companies have no free price data (mostly companies that left in 2008-2010).
+- Flat cost per side for every stock and day, no taxes.
 - SPY is a research benchmark only. EU retail trades a UCITS equivalent
   (see TRADING_MAP in config.py; verify the ticker in Trading 212).
 

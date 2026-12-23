@@ -135,12 +135,16 @@ def test_perf_stats_max_drawdown_and_turnover():
 def test_run_end_to_end_on_synthetic_prices(monkeypatch):
     rng = np.random.default_rng(0)
     index = pd.bdate_range("2020-01-01", periods=600)
-    tickers = [f"S{i}" for i in range(12)] + ["SPY"]
+    tickers = [f"S{i}" for i in range(12)]
     rets = rng.normal(0.0004, 0.015, size=(len(index), len(tickers)))
-    prices = pd.DataFrame(100 * np.cumprod(1 + rets, axis=0), index=index, columns=tickers)
+    adj = pd.DataFrame(100 * np.cumprod(1 + rets, axis=0), index=index, columns=tickers)
+    spy = pd.Series(100 * np.cumprod(1 + rng.normal(0.0004, 0.01, len(index))), index=index)
+    members = pd.DataFrame(True, index=index, columns=tickers)
+    members["S11"] = False                                  # never in the index: never picked
     monkeypatch.setattr(B.C, "BENCHMARK", "SPY")
+    monkeypatch.setattr(B.C, "TOP_N", 3)
 
-    daily, table = B.run(prices)
+    daily, table = B.run(adj, members, spy)
 
     assert list(table.index) == [
         "Momentum (no costs)",
@@ -151,5 +155,153 @@ def test_run_end_to_end_on_synthetic_prices(monkeypatch):
     ]
     assert table.loc["Momentum (with costs)", "CAGR"] < table.loc["Momentum (no costs)", "CAGR"]
     assert table.loc["Momentum (with costs)", "Turnover/yr"] > 0
-    assert np.isnan(table.loc["Buy & hold SPY", "Turnover/yr"])
+    assert table.loc["Buy & hold SPY", "Turnover/yr"] == pytest.approx(1 / (len(daily) / 252))   # bought once
     assert daily.index[0] > index[0]  # comparison starts once the strategy holds stocks
+
+
+# Step 3: the backtest with drift, departures and index membership
+
+import old_baseline as OLD
+
+
+def random_prices(n_stocks=8, periods=500, seed=1):
+    rng = np.random.default_rng(seed)
+    index = pd.bdate_range("2021-01-01", periods=periods)
+    rets = rng.normal(0.0004, 0.02, size=(periods, n_stocks))
+    return pd.DataFrame(100 * np.cumprod(1 + rets, axis=0), index=index,
+                        columns=[f"S{i}" for i in range(n_stocks)])
+
+
+def test_without_drift_the_new_backtest_matches_the_old_one():
+    prices = random_prices()
+    universe = list(prices.columns)
+    W_old = OLD.target_weights(prices, universe, top_n=3, lookback=60, skip=10)
+    W_new = B.target_weights(prices, universe, top_n=3, lookback=60, skip=10)
+    pd.testing.assert_frame_equal(W_new, W_old)
+    old = OLD.backtest(prices, W_old, cost_bps=20, delay=2)
+    new = B.backtest(prices, W_new, cost_bps=20, delay=2, drift=False)
+    assert np.abs(new["gross"] - old["gross"]).max() < 1e-10
+    assert np.abs(new["net"] - old["net"]).max() < 1e-10
+    assert np.abs(new["turnover"] - old["turnover"]).max() < 1e-10
+
+
+def steady(prices_by_day: dict[str, list[float]]) -> pd.DataFrame:
+    index = pd.bdate_range("2024-01-01", periods=len(next(iter(prices_by_day.values()))))
+    return pd.DataFrame(prices_by_day, index=index, dtype=float)
+
+
+def decide(prices, row, weights: dict[str, float]) -> pd.DataFrame:
+    W = pd.DataFrame(np.nan, index=prices.index, columns=prices.columns)
+    W.iloc[row] = 0.0
+    for t, w in weights.items():
+        W.iloc[row, prices.columns.get_loc(t)] = w
+    return W
+
+
+def test_weights_drift_and_the_rebalance_pays_for_the_real_trades():
+    # A and B at 50% each; A gains 10% on day 3, then both are reset to 50% on day 5
+    prices = steady({"A": [100, 100, 100, 110, 110, 110, 110, 110], "B": [100] * 8})
+    W = decide(prices, 1, {"A": 0.5, "B": 0.5})
+    W.iloc[4] = 0.0
+    W.iloc[4, :] = 0.5
+    bt = B.backtest(prices, W, cost_bps=20, delay=1)
+    assert bt["gross"].iloc[3] == pytest.approx(0.05)
+    drifted_a = 0.5 * 1.1 / 1.05                       # 0.5238...
+    assert bt["turnover"].iloc[5] == pytest.approx(2 * (drifted_a - 0.5))
+    assert bt["net"].iloc[5] == pytest.approx(-2 * (drifted_a - 0.5) * 20 / 1e4)
+
+
+def test_cash_earns_nothing():
+    prices = steady({"A": [100, 100, 100, 110, 110]})
+    bt = B.backtest(prices, decide(prices, 1, {"A": 0.5}), cost_bps=0, delay=1)
+    assert bt["gross"].iloc[3] == pytest.approx(0.05)
+
+
+def test_a_gap_inside_a_series_carries_the_last_price():
+    prices = steady({"A": [100, 100, 100, np.nan, 110, 110]})
+    bt = B.backtest(prices, decide(prices, 1, {"A": 1.0}), cost_bps=0, delay=1)
+    assert bt["gross"].iloc[3] == 0.0 and bt["gross"].iloc[4] == pytest.approx(0.10)
+
+
+def test_a_holding_whose_prices_stop_becomes_cash_at_no_cost():
+    prices = steady({"A": [100, 100, 100, 110, np.nan, np.nan, np.nan, np.nan], "B": [100] * 8})
+    W = decide(prices, 1, {"A": 0.5, "B": 0.5})
+    W.iloc[5] = 0.0
+    W.iloc[5, 1] = 1.0                                  # next rebalance: all in B
+    bt = B.backtest(prices, W, cost_bps=20, delay=1)
+    assert bt["gross"].iloc[3] == pytest.approx(0.05) and bt["gross"].iloc[4:].abs().max() == 0.0
+    # A was already cash: the rebalance only buys B, from about 0.476 to 1
+    cash_after = 0.5 * 1.1 / 1.05
+    assert bt["turnover"].iloc[6] == pytest.approx(1 - (1 - cash_after))
+
+
+def test_a_bankruptcy_whose_prices_stop_loses_everything():
+    prices = steady({"A": [100, 100, 100, 90, np.nan, np.nan], "B": [100] * 6})
+    W = decide(prices, 1, {"A": 0.5, "B": 0.5})
+    bt = B.backtest(prices, W, cost_bps=0, delay=1, bankrupt={"A"})
+    weight_a = 0.5 * 0.9 / 0.95
+    assert bt["gross"].iloc[4] == pytest.approx(-weight_a)
+    assert bt["gross"].iloc[5] == 0.0
+
+
+def test_a_bankrupt_company_that_keeps_trading_uses_its_real_prices():
+    prices = steady({"A": [100, 100, 100, 90, 45, 50]})
+    bt = B.backtest(prices, decide(prices, 1, {"A": 1.0}), cost_bps=0, delay=1, bankrupt={"A"})
+    assert bt["gross"].iloc[4] == pytest.approx(-0.5) and bt["gross"].iloc[5] == pytest.approx(50 / 45 - 1)
+
+
+def test_a_company_bought_out_becomes_cash_at_its_last_price_in_the_index():
+    # Sprint-like: prices go on after it left, with a move that is not the company's own
+    prices = steady({"A": [100, 100, 100, 105, 92, 93]})
+    last_day = {"A": prices.index[3]}
+    bt = B.backtest(prices, decide(prices, 1, {"A": 1.0}), cost_bps=0, delay=1, last_day=last_day)
+    assert bt["gross"].iloc[3] == pytest.approx(0.05) and bt["gross"].iloc[4:].abs().max() == 0.0
+
+
+def test_a_stock_gone_before_the_trade_day_leaves_its_slice_in_cash():
+    # picked at the close of row 2, traded at the close of row 3; A's last price is row 2
+    prices = steady({"A": [100, 100, 100, np.nan, np.nan, np.nan], "B": [100, 100, 100, 100, 110, 110]})
+    bt = B.backtest(prices, decide(prices, 2, {"A": 0.5, "B": 0.5}), cost_bps=20, delay=2)
+    assert bt["turnover"].iloc[4] == pytest.approx(0.5)          # only B is bought
+    assert bt["gross"].iloc[4] == pytest.approx(0.05)
+
+
+def test_only_index_members_with_a_price_and_a_signal_can_be_picked():
+    prices = make_prices({"A": 0.004, "B": 0.003, "C": 0.002, "D": 0.001})
+    prices.loc[prices.index[-1], "B"] = np.nan                  # no price on the last decision day
+    prices.loc[prices.index[:200], "C"] = np.nan                 # too short for a 40+5 day signal at first
+    members = pd.DataFrame(True, index=prices.index, columns=prices.columns)
+    members["A"] = False                                         # best momentum, but not in the index
+    W = B.target_weights(prices, ["A", "B", "C", "D"], top_n=1, lookback=40, skip=5, members=members)
+    last = B.month_end_dates(prices.index)[-1]
+    assert W.loc[last].idxmax() == "C"
+    first_full = B.month_end_dates(prices.index)[6]
+    assert W.loc[first_full].idxmax() == "B"
+
+
+def test_equal_weight_holds_every_member_with_a_price():
+    prices = make_prices({"A": 0.001, "B": 0.002, "C": 0.003})
+    prices.loc[prices.index[-1], "C"] = np.nan
+    members = pd.DataFrame(True, index=prices.index, columns=prices.columns)
+    members["A"] = False
+    W = B.equal_weights(prices, ["A", "B", "C"], members)
+    last = B.month_end_dates(prices.index)[-1]
+    assert W.loc[last].to_dict() == {"A": 0.0, "B": 1.0, "C": 0.0}
+    assert W.loc[B.month_end_dates(prices.index)[0]].to_dict() == {"A": 0.0, "B": 0.5, "C": 0.5}
+
+
+def test_departures_come_from_the_exit_reasons():
+    index = pd.bdate_range("2020-01-01", periods=10)
+    members = pd.DataFrame({"X": [True] * 4 + [False] * 6, "Y": [True] * 10, "Z": [True] * 3 + [False] * 7},
+                           index=index)
+    last_day, bankrupt = B.departures(members, {"X": "acquired", "Y": "", "Z": "bankruptcy"})
+    assert last_day == {"X": index[3]} and bankrupt == {"Z"}
+
+
+def test_tracking_compares_monthly_returns():
+    index = pd.bdate_range("2013-01-01", "2014-12-31")
+    fund = pd.Series(100 * 1.0003 ** np.arange(len(index)), index=index)
+    ours = fund.pct_change().fillna(0.0)
+    out = B.tracking(ours, fund, "2013-02", "2014-12")
+    assert out["months"] == 23 and abs(out["difference_per_year"]) < 1e-12
+    assert out["correlation"] == pytest.approx(1.0) or np.isnan(out["correlation"])

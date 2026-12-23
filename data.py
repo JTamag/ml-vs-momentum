@@ -208,6 +208,11 @@ def read_price_file(name: str) -> pd.DataFrame:
     return df
 
 
+def benchmark_prices(name: str = "SPY", final: bool = False) -> pd.Series:
+    """Adjusted closes of SPY or RSP from data/prices/, stopping before HOLDOUT_START unless final=True."""
+    return _before_holdout(read_price_file(name)[["adj_close"]], final)["adj_close"]
+
+
 def load_panel(final: bool = False) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Adjusted close, dollar volume and membership, one column per company_id, on SPY's dates."""
     symbols = U.load_symbols()

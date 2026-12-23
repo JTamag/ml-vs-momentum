@@ -1,18 +1,22 @@
 """ Baseline - no ML yet
 
-Run: python baseline.py
+Run: python baseline.py              momentum on the S&P 500 members of each day
+     python baseline.py --rsp-check  our equal-weight S&P 500 against the RSP fund, 2013-2023
 
-Strategy : At the end of the month, rank stocks by their trailing return, 
-hold the top TOP_N equal-weighted for the next month.
-Optional: If the benchmark is below its long-term average go to cash.
+Strategy: at each month-end, rank the stocks in the index that day by their trailing
+return, and hold the top TOP_N equally weighted until the next month-end.
+Optional: if the benchmark is below its long-term average, go to cash.
 
-Simplifications to be removed later on:
-    * weights are held constant between rebalances , e.g. drift is rebalanced for free.
-    Understating turnover.
-    * Costs are currently a bps per side.Real spreads vary by stock and day.
-    * No taxes.
-    * Survivorship bias.
-
+How the backtest treats holdings:
+    * Weights drift with prices between month-ends. Costs are paid on the trades needed
+      to get back to the targets, COST_BPS_PER_SIDE on each side.
+    * A gap in the middle of a price series carries the last price (0% that day).
+    * When prices stop for good, the holding becomes cash at the last price, at no cost.
+      A company removed for bankruptcy loses 100% instead.
+    * A company bought out becomes cash at its last price while it was in the index.
+    * A stock picked on the decision day that has no price left on the trade day: that
+      slice stays in cash.
+Simplifications still left: one flat cost per side for every stock and day; no taxes.
 """
 
 import argparse
@@ -22,10 +26,9 @@ import numpy as np
 import pandas as pd
 
 import config as C
-from data import get_prices
 
 
-# Signals 
+# Signals
 def month_end_dates(index: pd.DatetimeIndex) -> pd.DatetimeIndex:
     """Last day of each calendar month present in the index"""
     s = index.to_series()
@@ -37,9 +40,28 @@ def momentum_signal(prices: pd.DataFrame, lookback: int, skip: int) -> pd.DataFr
     return prices.shift(skip) / prices.shift(skip + lookback) - 1
 
 
-def target_weights(prices, universe, top_n, lookback, skip, benchmark=None, trend_window=None):
-    """Weights decided at the close of each month-end. NaN on all other days."""
-    mom = momentum_signal(prices[universe], lookback, skip)
+def carry_gaps(prices: pd.DataFrame) -> pd.DataFrame:
+    """Fill gaps inside each price series with the last price; leave both ends empty."""
+    return prices.ffill().where(prices.bfill().notna())
+
+
+def _eligible(px: pd.DataFrame, d, members: pd.DataFrame | None) -> pd.Series:
+    """Stocks with a price on day d and, if members is given, in the index that day."""
+    ok = px.loc[d].notna()
+    if members is not None:
+        ok &= members.loc[d].reindex(px.columns, fill_value=False).astype(bool)
+    return ok
+
+
+def target_weights(prices, universe, top_n, lookback, skip, benchmark=None, trend_window=None, members=None):
+    """Weights decided at the close of each month-end. NaN on all other days.
+
+    A stock can be picked if it has a price that day and a momentum signal, which needs a
+    price lookback + skip trading days earlier. With members (True where a company was in
+    the index), it must also be in the index that day.
+    """
+    px = carry_gaps(prices[universe])
+    mom = momentum_signal(px, lookback, skip)
     trend_ok = None
 
     if benchmark is not None and trend_window:
@@ -51,7 +73,7 @@ def target_weights(prices, universe, top_n, lookback, skip, benchmark=None, tren
         W.loc[d] = 0.0
         if trend_ok is not None and not trend_ok.loc[d]:
             continue  # downtrend : opt for cash
-        scores = mom.loc[d].dropna()
+        scores = mom.loc[d][_eligible(px, d, members)].dropna()
         if len(scores) < top_n:
             continue  # not enough info : opt for cash
         W.loc[d, scores.nlargest(top_n).index] = 1.0 / top_n
@@ -59,18 +81,103 @@ def target_weights(prices, universe, top_n, lookback, skip, benchmark=None, tren
     return W
 
 
+def equal_weights(prices, universe, members=None) -> pd.DataFrame:
+    """Every stock with a price (and in the index, with members) at each month-end, equally weighted."""
+    px = carry_gaps(prices[universe])
+    W = pd.DataFrame(np.nan, index=prices.index, columns=universe)
+    for d in month_end_dates(prices.index):
+        ok = _eligible(px, d, members)
+        W.loc[d] = 0.0
+        if ok.any():
+            W.loc[d, ok[ok].index] = 1.0 / ok.sum()
+    return W
+
+
+def buy_once(prices, ticker: str, on) -> pd.DataFrame:
+    """All in one ticker, bought on one decision day and never traded again."""
+    W = pd.DataFrame(np.nan, index=prices.index, columns=[ticker])
+    W.loc[on, ticker] = 1.0
+    return W
+
+
 # Backtest
-def backtest(prices: pd.DataFrame, W: pd.DataFrame, cost_bps: float, delay: int) -> pd.DataFrame:
-    """Daily gross and net returns.
-    Weights chosen at the close of day t only become positions `delay` rows later
-    (shift), so the strategy never trades on information it would not have had.
+def holding_returns(prices: pd.DataFrame, last_day: dict | None = None,
+                    bankrupt=()) -> tuple[pd.DataFrame, pd.Series]:
+    """The daily return of holding each stock, and the last day each one has a price.
+
+    Gaps inside a series carry the last price. last_day (column -> date) ends a series
+    early: a company bought out is cash from the day after its last day in the index.
+    For a company in bankrupt whose prices stop, the day after its last price is -100%.
     """
-    rets = prices[W.columns].pct_change().fillna(0.0)
-    pos = W.ffill().fillna(0.0).shift(delay).fillna(0.0)
-    gross = (pos * rets).sum(axis=1)
-    turnover = pos.diff().abs().sum(axis=1).fillna(0.0)
-    net = gross - turnover * cost_bps / 1e4
-    return pd.DataFrame({"gross": gross, "net": net, "turnover": turnover})
+    px = carry_gaps(prices)
+    for c, d in (last_day or {}).items():
+        if c in px.columns:
+            px.loc[px.index > d, c] = np.nan
+    end = px.apply(lambda s: s.last_valid_index())
+    R = px.pct_change().fillna(0.0)
+    for c in bankrupt:
+        if c in R.columns and pd.notna(end[c]) and end[c] < R.index[-1]:
+            R.iloc[R.index.get_loc(end[c]) + 1, R.columns.get_loc(c)] = -1.0
+    return R, end
+
+
+def backtest(prices: pd.DataFrame, W: pd.DataFrame, cost_bps: float, delay: int, drift: bool = True,
+             last_day: dict | None = None, bankrupt=()) -> pd.DataFrame:
+    """Daily gross and net returns, and turnover.
+
+    Weights decided at the close of day t are traded at the close of day t + delay - 1, so
+    they first earn day t + delay's return: the strategy never trades on information it
+    would not have had. Each day the holdings earn their returns (cash earns 0); with
+    drift, their weights then move with prices. At a trade, turnover is the sum of
+    |target - weight| over stocks, not cash, and its cost comes off the next day's return.
+    A holding whose prices stop becomes cash at no cost. drift=False keeps the weights at
+    the targets every day, as the backtest did before step 3.
+    """
+    cols = list(W.columns)
+    R, end = holding_returns(prices[cols], last_day, bankrupt)
+    r = R.to_numpy()
+    T, n = r.shape
+    end_row = np.array([prices.index.get_loc(e) if pd.notna(e) else -1 for e in end])
+
+    trades = {}
+    weights = W.fillna(0.0).to_numpy()
+    for d in np.flatnonzero(W.notna().any(axis=1).to_numpy()):
+        t = d + delay - 1
+        if t < T:
+            target = weights[d].copy()
+            target[end_row <= t] = 0.0          # no price after the trade: that slice stays in cash
+            trades[t] = target
+
+    to_cash = {}                               # row -> holdings that become cash after its close
+    bankrupt = set(bankrupt)
+    for i, e in enumerate(end_row):
+        if e >= 0:
+            to_cash.setdefault(e + 1 if cols[i] in bankrupt and e + 1 < T else e, []).append(i)
+
+    w = np.zeros(n)
+    gross, net, turnover = np.zeros(T), np.zeros(T), np.zeros(T)
+    traded = 0.0
+    for t in range(T):
+        g = float(w @ r[t])
+        gross[t], turnover[t] = g, traded
+        net[t] = g - traded * cost_bps / 1e4
+        traded = 0.0
+        if drift:
+            w = w * (1 + r[t]) / (1 + g) if 1 + g > 0 else np.zeros(n)
+        if t in to_cash:
+            w[to_cash[t]] = 0.0
+        if t in trades:
+            traded = float(np.abs(trades[t] - w).sum())
+            w = trades[t].copy()
+    return pd.DataFrame({"gross": gross, "net": net, "turnover": turnover}, index=prices.index)
+
+
+def departures(members: pd.DataFrame, reasons: dict[str, str]) -> tuple[dict, set]:
+    """The last day in the index of each company bought out, and the companies removed for bankruptcy."""
+    last_day = {c: members.index[members[c].to_numpy()].max() for c in members.columns
+                if reasons.get(c) == "acquired" and members[c].any()}
+    bankrupt = {c for c in members.columns if reasons.get(c) == "bankruptcy"}
+    return last_day, bankrupt
 
 
 # Metrics
@@ -92,35 +199,89 @@ def perf_stats(daily: pd.Series, turnover: pd.Series | None = None) -> dict:
     return out
 
 
-def run(prices: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Run all variants"""
-    universe = [c for c in prices.columns if c != C.BENCHMARK]
+def tracking(daily: pd.Series, fund: pd.Series, start: str, end: str) -> dict:
+    """How closely daily returns track a fund's adjusted prices, month by month."""
+    ours = (1 + daily).groupby(daily.index.to_period("M")).prod() - 1
+    theirs = fund.groupby(fund.index.to_period("M")).last().pct_change()
+    both = pd.concat([ours, theirs], axis=1, keys=["ours", "fund"]).loc[start:end].dropna()
+    years = len(both) / 12
+    ours_yr = (1 + both["ours"]).prod() ** (1 / years) - 1
+    fund_yr = (1 + both["fund"]).prod() ** (1 / years) - 1
+    return {
+        "months": len(both),
+        "ours_per_year": ours_yr,
+        "fund_per_year": fund_yr,
+        "difference_per_year": ours_yr - fund_yr,
+        "tracking_error": (both["ours"] - both["fund"]).std() * np.sqrt(12),
+        "correlation": both["ours"].corr(both["fund"]),
+    }
 
-    W_plain = target_weights(prices, universe, C.TOP_N, C.LOOKBACK, C.SKIP)
-    W_trend = target_weights(prices, universe, C.TOP_N, C.LOOKBACK, C.SKIP, benchmark=C.BENCHMARK, trend_window=C.TREND_WINDOW)
 
-    bt_plain = backtest(prices, W_plain, C.COST_BPS_PER_SIDE, C.DELAY)
-    bt_trend = backtest(prices, W_trend, C.COST_BPS_PER_SIDE, C.DELAY)
+def run(adj: pd.DataFrame, members: pd.DataFrame, benchmark: pd.Series,
+        last_day: dict | None = None, bankrupt=()) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Run all variants on the index members of each day, through the same backtest and costs."""
+    universe = list(adj.columns)
+    prices = adj.copy()
+    prices[C.BENCHMARK] = benchmark.reindex(adj.index)
+    exits = {"last_day": last_day, "bankrupt": bankrupt}
+
+    W_plain = target_weights(prices, universe, C.TOP_N, C.LOOKBACK, C.SKIP, members=members)
+    W_trend = target_weights(prices, universe, C.TOP_N, C.LOOKBACK, C.SKIP, benchmark=C.BENCHMARK,
+                             trend_window=C.TREND_WINDOW, members=members)
+    W_equal = equal_weights(prices, universe, members)
+
+    bt_plain = backtest(prices, W_plain, C.COST_BPS_PER_SIDE, C.DELAY, **exits)
+    bt_trend = backtest(prices, W_trend, C.COST_BPS_PER_SIDE, C.DELAY, **exits)
+    bt_equal = backtest(prices, W_equal, C.COST_BPS_PER_SIDE, C.DELAY, **exits)
+    first_decision = W_plain.index[(W_plain.fillna(0.0).sum(axis=1) > 0).argmax()]
+    bt_bench = backtest(prices, buy_once(prices, C.BENCHMARK, first_decision), C.COST_BPS_PER_SIDE, C.DELAY)
 
     daily = pd.DataFrame({
         "Momentum (no costs)": bt_plain["gross"],
         "Momentum (with costs)": bt_plain["net"],
         "Momentum + trend filter (with costs)": bt_trend["net"],
-        "Equal-weight universe": prices[universe].pct_change().mean(axis=1).fillna(0.0),
-        f"Buy & hold {C.BENCHMARK}": prices[C.BENCHMARK].pct_change().fillna(0.0),
+        "Equal-weight universe": bt_equal["net"],
+        f"Buy & hold {C.BENCHMARK}": bt_bench["net"],
     })
     turnover = {
         "Momentum (no costs)": bt_plain["turnover"],
         "Momentum (with costs)": bt_plain["turnover"],
         "Momentum + trend filter (with costs)": bt_trend["turnover"],
+        "Equal-weight universe": bt_equal["turnover"],
+        f"Buy & hold {C.BENCHMARK}": bt_bench["turnover"],
     }
 
     # Comparisons over the same window: from the first day any strategy holds stocks
     first_pos = bt_plain.index[(bt_plain["gross"] != 0).argmax()]
     daily = daily.loc[first_pos:]
-    table = pd.DataFrame({k: perf_stats(daily[k], turnover.get(k, None)[daily.index] if k in turnover else None) for k in daily})
+    table = pd.DataFrame({k: perf_stats(daily[k], turnover[k][daily.index]) for k in daily})
 
     return daily, table.T
+
+
+def load_members():
+    """Prices, membership and departures for the S&P 500, all before HOLDOUT_START."""
+    import data as D
+    import universe as U
+    adj, _, members = D.load_panel()
+    last_day, bankrupt = departures(members, U.exit_reasons())
+    return adj, members, last_day, bankrupt
+
+
+def rsp_check() -> dict:
+    """Step 3's check: our equal-weight portfolio before costs against RSP, 2013 to 2023.
+
+    RSP holds the S&P 500 at equal weights; its adjusted close already includes its fees.
+    It passes if the yearly returns differ by at most 1 point and the monthly returns
+    correlate at least 0.99. This checks the stock list, the prices and the departures.
+    """
+    import data as D
+    adj, members, last_day, bankrupt = load_members()
+    W = equal_weights(adj, list(adj.columns), members)
+    bt = backtest(adj, W, 0.0, C.DELAY, last_day=last_day, bankrupt=bankrupt)
+    out = tracking(bt["gross"], D.benchmark_prices("RSP"), "2013-01", "2023-12")
+    out["passes"] = abs(out["difference_per_year"]) <= 0.01 and out["correlation"] >= 0.99
+    return out
 
 
 # Main
@@ -130,10 +291,22 @@ def main(argv=None) -> None:
                         help="save this run to results/exp_NNN_NAME/ (default: don't save)")
     parser.add_argument("--note", default="", help="one line: what changed in this run")
     parser.add_argument("--no-chart", action="store_true", help="with --save, skip saving chart")
+    parser.add_argument("--rsp-check", action="store_true",
+                        help="only compare our equal-weight portfolio with RSP (no strategy results)")
     args = parser.parse_args(argv)
 
-    prices = get_prices()
-    daily, table = run(prices)
+    if args.rsp_check:
+        out = rsp_check()
+        print(f"\nEqual weight before costs against RSP, {out['months']} months from January 2013 to December 2023")
+        print(f"  ours {out['ours_per_year']:.2%} a year, RSP {out['fund_per_year']:.2%} a year, "
+              f"difference {out['difference_per_year']:+.2%} (limit 1 point)")
+        print(f"  monthly correlation {out['correlation']:.4f} (needs 0.99), tracking error {out['tracking_error']:.2%} a year")
+        print(f"  {'passes' if out['passes'] else 'FAILS'}")
+        return
+
+    import data as D
+    adj, members, last_day, bankrupt = load_members()
+    daily, table = run(adj, members, D.benchmark_prices(C.BENCHMARK), last_day, bankrupt)
     C.FIG_DIR.mkdir(exist_ok=True)
 
     fmt = table.copy()
@@ -151,7 +324,7 @@ def main(argv=None) -> None:
         "",
         fmt.to_string(),
         "",
-        "Reminder: the universe has survivorship bias, so strong numbers are NOT evidence of edge.",
+        "Universe: the S&P 500 members of each day, including companies that later left.",
     ])
     print("\n" + report)
 
@@ -174,7 +347,7 @@ def main(argv=None) -> None:
             console_text=report,
             note=args.note,
             period=(daily.index[0], daily.index[-1]),
-            data_dates=(prices.index[0], prices.index[-1]),
+            data_dates=(adj.index[0], adj.index[-1]),
         )
 
     plt.show()

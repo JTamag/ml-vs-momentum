@@ -16,10 +16,9 @@ HOLDOUT_START = "2024-01-01"
 BENCHMARK = "SPY"
 TRADING_MAP = { "SPY" : "VUAA.DE" }
 
-# UoD : liquid large caps
-# Fyi: These are companies that are "big" today.
-# bias( we are picking stocks that are already big, and not necessarily the ones that will be big in the future)
-# Fix later with point-in-time index constituents.
+# The 40 hand-picked stocks used before step 3 (get_prices, explore.py). They are companies
+# that are big today, so they carry survivorship bias. The backtest now uses the S&P 500
+# members of each day instead (universe.py, data.load_panel).
 UNIVERSE = [
     "AAPL", "MSFT", "AMZN", "GOOGL", "META", "NVDA", "JPM", "JNJ", "XOM", "PG",
     "V", "UNH", "HD", "KO", "PEP", "WMT", "CSCO", "INTC", "ORCL", "IBM",
@@ -30,7 +29,7 @@ UNIVERSE = [
 # Momentum baseline
 LOOKBACK = 126 #trading days, 6 months
 SKIP = 21 #trading days, skip most recent month
-TOP_N = 10 #top N stocks to trade
+TOP_N = 50 #top N stocks to hold, about a tenth of the S&P 500 (10 of 500 would be the top 2%)
 TREND_WINDOW = 200 #market trend filter, hold cash if benchmark < its 200 avg
 
 # Execution model.
