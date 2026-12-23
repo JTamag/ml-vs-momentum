@@ -139,24 +139,31 @@ def test_run_end_to_end_on_synthetic_prices(monkeypatch):
     rets = rng.normal(0.0004, 0.015, size=(len(index), len(tickers)))
     adj = pd.DataFrame(100 * np.cumprod(1 + rets, axis=0), index=index, columns=tickers)
     spy = pd.Series(100 * np.cumprod(1 + rng.normal(0.0004, 0.01, len(index))), index=index)
+    rsp = pd.Series(100 * np.cumprod(1 + rng.normal(0.0004, 0.011, len(index))), index=index)
     members = pd.DataFrame(True, index=index, columns=tickers)
     members["S11"] = False                                  # never in the index: never picked
     monkeypatch.setattr(B.C, "BENCHMARK", "SPY")
     monkeypatch.setattr(B.C, "TOP_N", 3)
 
-    daily, table = B.run(adj, members, spy)
+    daily, table = B.run(adj, members, spy, rsp, first_decision="2020-12-31")
 
-    assert list(table.index) == [
-        "Momentum (no costs)",
-        "Momentum (with costs)",
-        "Momentum + trend filter (with costs)",
-        "Equal-weight universe",
-        "Buy & hold SPY",
-    ]
+    assert list(table.index) == ["Momentum (no costs)", "Momentum (with costs)", "Equal weight (with costs)",
+                                 "Buy & hold SPY", "Buy & hold RSP"]          # no trend filter
+    assert daily.index[0] == pd.Timestamp("2021-01-04")    # decision 31 Dec, trade 1 Jan, earn from 4 Jan
     assert table.loc["Momentum (with costs)", "CAGR"] < table.loc["Momentum (no costs)", "CAGR"]
     assert table.loc["Momentum (with costs)", "Turnover/yr"] > 0
     assert table.loc["Buy & hold SPY", "Turnover/yr"] == pytest.approx(1 / (len(daily) / 252))   # bought once
-    assert daily.index[0] > index[0]  # comparison starts once the strategy holds stocks
+    assert table.loc["Buy & hold RSP", "Turnover/yr"] == pytest.approx(1 / (len(daily) / 252))
+
+
+def test_nothing_is_decided_before_the_first_decision(monkeypatch):
+    prices = make_prices({f"S{i}": 0.0005 * (i + 1) for i in range(5)}, start="2020-01-01", periods=400)
+    members = pd.DataFrame(True, index=prices.index, columns=prices.columns)
+    monkeypatch.setattr(B.C, "TOP_N", 2)
+    spy = prices["S0"].rename("SPY")
+    daily, _ = B.run(prices, members, spy, first_decision="2020-10-30")
+    assert daily.index[0] == pd.Timestamp("2020-11-03")
+    assert daily["Momentum (with costs)"].iloc[0] != 0.0   # positions earn from the first day of the window
 
 
 # Step 3: the backtest with drift, departures and index membership

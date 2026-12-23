@@ -3,6 +3,7 @@
 Each saved run folder contains:
     config_snapshot.json   full parameters, git commit, and data fingerprint
     stats.csv              standardized performance metrics table
+    comparison.csv         differences against the benchmarks, with 90% ranges (inference.py)
     output.txt             text report printed to console
     equity.png             the equity curves and drawdowns chart
 
@@ -34,11 +35,17 @@ def _git(*args):
 
 
 def _data_fingerprint() -> str | None:
-    """Short hash of cached prices. Detects if Yahoo adjusted prices changed later."""
-    path = C.DATA_DIR / "prices.csv"
-    if path.exists():
-        return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
-    return None
+    """Short hash of every price file in data/prices/, in name order (name and contents).
+
+    Detects whether the prices behind a run changed later (a re-download, a repaired day)."""
+    files = sorted((C.DATA_DIR / "prices").glob("*.csv"))
+    if not files:
+        return None
+    h = hashlib.sha256()
+    for path in files:
+        h.update(path.name.encode())
+        h.update(path.read_bytes())
+    return h.hexdigest()[:12]
 
 
 def _next_id() -> int:
@@ -76,9 +83,9 @@ def _format_key_result(table: pd.DataFrame) -> str:
     if "Momentum (with costs)" in table.index:
         r = table.loc["Momentum (with costs)"]
         parts.append(f"Mom net: CAGR {r['CAGR']:.1%}, Sharpe {r['Sharpe']:.2f}, MaxDD {r['MaxDD']:.1%}")
-    if "Equal-weight universe" in table.index:
-        r = table.loc["Equal-weight universe"]
-        parts.append(f"EW: CAGR {r['CAGR']:.1%}, Sharpe {r['Sharpe']:.2f}")
+    if "Equal weight (with costs)" in table.index:
+        r = table.loc["Equal weight (with costs)"]
+        parts.append(f"EW net: CAGR {r['CAGR']:.1%}, Sharpe {r['Sharpe']:.2f}")
     return ". ".join(parts) if parts else "TODO"
 
 
@@ -90,6 +97,8 @@ def save_run(
     note: str = "",
     period: tuple | None = None,
     data_dates: tuple | None = None,
+    comparison: pd.DataFrame | None = None,
+    extra: dict | None = None,
 ) -> Path:
     RESULTS.mkdir(exist_ok=True)
 
@@ -108,29 +117,32 @@ def save_run(
     data_end = str(data_dates[1].date()) if data_dates else today
     eval_period_str = f"{period[0].date()} to {period[1].date()}" if period else f"{data_start} to {data_end}"
 
-    # 1. config_snapshot.json (matches exact flat schema of exp_001 and exp_002)
+    # 1. config_snapshot.json (flat, like exp_001 and exp_002; the universe is now the index)
+    from universe import MEMBERSHIP_COMMIT
     config_dict = {
         "run_date": today,
         "data_start": data_start,
         "data_end": data_end,
         "evaluation_period": eval_period_str,
         "benchmark": C.BENCHMARK,
-        "universe_size": len(C.UNIVERSE),
-        "universe": C.UNIVERSE,
+        "universe": "S&P 500 members of each day, including companies that left (fja05680/sp500)",
+        "membership_commit": MEMBERSHIP_COMMIT,
         "lookback_days": C.LOOKBACK,
         "skip_days": C.SKIP,
         "top_n": C.TOP_N,
         "rebalance": "month-end",
-        "trend_window_days": C.TREND_WINDOW,
         "delay_days": C.DELAY,
         "cost_bps_per_side": C.COST_BPS_PER_SIDE,
         "known_limitations": [
-            "survivorship-biased universe (today's large caps)",
-            "flat cost per side; weights not drifted between rebalances; no taxes",
+            "49 of 890 index companies have no free price data, mostly ones that left in 2008-2010",
+            "one flat cost per side for every stock and day; no taxes",
+            "experiments 1 and 2 saw 2024 to October 2026 for momentum and equal weight (40 stocks)",
         ],
         "experiment": folder.name,
         "git_commit": commit or "uncommitted",
+        "data_fingerprint": fingerprint,
         "variants": list(table.index),
+        **(extra or {}),
     }
     if note:
         config_dict["change_vs_previous"] = note
@@ -143,15 +155,19 @@ def save_run(
     df_stats = _format_stats_csv(table)
     df_stats.to_csv(folder / "stats.csv", index=False)
 
-    # 3. output.txt (named output.txt to match existing experiments)
+    # 3. comparison.csv: differences against the benchmarks, with their 90% ranges
+    if comparison is not None:
+        comparison.to_csv(folder / "comparison.csv", index=False, float_format="%.4f")
+
+    # 4. output.txt (named output.txt to match existing experiments)
     if console_text:
         (folder / "output.txt").write_text(console_text, encoding="utf-8")
 
-    # 4. equity.png
+    # 5. equity.png
     if fig is not None:
         fig.savefig(folder / "equity.png", dpi=130)
 
-    # 5. Append to results/runs.csv
+    # 6. Append to results/runs.csv
     new_log = not RUNS_LOG.exists()
     with open(RUNS_LOG, "a", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)

@@ -11,6 +11,11 @@ START = "2010-01-01"
 # final=True, which only the one-off final check may do.
 HOLDOUT_START = "2024-01-01"
 
+# Test years for the strategies (step 4 on): the first decision is the close of this day and
+# every strategy starts in cash, so returns run from 3 January 2013 to the last day before
+# HOLDOUT_START.
+FIRST_DECISION = "2012-12-31"
+
 #Research benchmark, since spy is not available in EU we will watch it but map to VUAA
 
 BENCHMARK = "SPY"

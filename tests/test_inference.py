@@ -1,0 +1,66 @@
+"""Tests for the 90% ranges: circular block bootstrap of differences between two strategies."""
+import numpy as np
+import pandas as pd
+import pytest
+
+import baseline as B
+import inference as I
+
+
+def daily(seed, n=600, mean=0.0004, sd=0.01):
+    index = pd.bdate_range("2013-01-03", periods=n)
+    return pd.Series(np.random.default_rng(seed).normal(mean, sd, n), index=index)
+
+
+def test_resamples_are_blocks_of_consecutive_days_that_wrap_around():
+    starts = np.array([[8, 0, 5]])
+    days = I.resampled_days(starts, n=10, block=4)
+    assert days.shape == (1, 10)
+    assert days[0].tolist() == [8, 9, 0, 1, 0, 1, 2, 3, 5, 6]
+
+
+def test_sharpe_and_yearly_return_match_perf_stats():
+    r = daily(1)
+    stats = B.perf_stats(r)
+    assert I.sharpe(r.to_numpy()) == pytest.approx(stats["Sharpe"])
+    assert I.cagr(r.to_numpy()) == pytest.approx(stats["CAGR"])
+
+
+def test_the_same_series_differs_by_nothing_in_every_resample():
+    r = daily(2)
+    out = I.compare(r, r, resamples=200)
+    assert out["sharpe_diff"] == 0.0 and out["sharpe_low"] == 0.0 and out["sharpe_high"] == 0.0
+    assert out["cagr_low"] == 0.0 and out["cagr_high"] == 0.0
+
+
+def test_a_clearly_better_strategy_has_a_range_above_zero():
+    b = daily(3)
+    a = b + 0.0008                                   # about 20 points a year better, every day
+    out = I.compare(a, b, resamples=500)
+    assert 0 < out["cagr_low"] <= out["cagr_diff"] <= out["cagr_high"]
+    assert out["sharpe_low"] > 0
+
+
+def test_noise_alone_gives_a_range_that_includes_zero():
+    out = I.compare(daily(4), daily(5), resamples=500)
+    assert out["sharpe_low"] < 0 < out["sharpe_high"]
+
+
+def test_the_range_is_reproducible_with_the_seed():
+    a, b = daily(6), daily(7)
+    assert I.compare(a, b, resamples=300) == I.compare(a, b, resamples=300)
+    assert I.compare(a, b, resamples=300, seed=1) != I.compare(a, b, resamples=300)
+
+
+def test_chunks_do_not_change_the_result():
+    a, b = daily(8), daily(9)
+    assert I.compare(a, b, resamples=300, chunk=7) == I.compare(a, b, resamples=300, chunk=300)
+
+
+def test_the_comparison_table_has_the_plans_columns():
+    frame = pd.DataFrame({"M": daily(10), "EW": daily(11), "SPY": daily(12)})
+    table = I.comparison_table(frame, "M", ["EW", "SPY"], resamples=100)
+    assert list(table.columns) == ["strategy", "versus", "sharpe_diff", "sharpe_low", "sharpe_high",
+                                   "cagr_diff", "cagr_low", "cagr_high", "block_days", "resamples", "seed"]
+    assert table["versus"].tolist() == ["EW", "SPY"]
+    assert (table[["block_days", "resamples", "seed"]].iloc[0] == [21, 100, 0]).all()

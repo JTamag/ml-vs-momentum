@@ -489,3 +489,34 @@ def test_a_hand_decision_can_cover_a_day_the_check_did_not_flag(monkeypatch):
     out, changed, _ = D.settle_disputes("A", wrong.assign(source="yahoo"), r, fake.wiki, fake.fetch, TODAY)
     assert [c[0] for c in changed] == ["2016-06-15", "2016-07-05"] and changed[0][2] is None
     assert np.allclose(out["adj_close"].pct_change().dropna(), right["adj_close"].pct_change().dropna())
+
+
+# Kenneth French's momentum portfolios (step 4's cross-check)
+
+FRENCH_SAMPLE = """This file was created using the 202611 CRSP database.
+
+  Average Value Weighted Returns -- Monthly
+,SMALL LoPRIOR,ME1 PRIOR2,SMALL HiPRIOR,BIG LoPRIOR,ME2 PRIOR2,BIG HiPRIOR
+202312,   1.00,   2.00,   3.00,   4.00,   5.00,   6.50
+202401,   1.00,   2.00,   3.00,   4.00,   5.00,  -2.25
+202402,   1.00,   2.00,   3.00,   4.00,   5.00, -99.99
+
+  Average Equal Weighted Returns -- Monthly
+,SMALL LoPRIOR,ME1 PRIOR2,SMALL HiPRIOR,BIG LoPRIOR,ME2 PRIOR2,BIG HiPRIOR
+202312,   9.00,   9.00,   9.00,   9.00,   9.00,   9.00
+"""
+
+
+def test_the_french_file_gives_the_big_high_momentum_column_in_decimals():
+    s = D.parse_french(FRENCH_SAMPLE)
+    assert s.to_dict() == {pd.Period("2023-12", "M"): 0.065, pd.Period("2024-01", "M"): -0.0225}
+
+
+def test_french_returns_stop_before_the_holdout(tmp_path, monkeypatch):
+    import zipfile
+    monkeypatch.setattr(D, "RAW_DIR", tmp_path)
+    (tmp_path / "french").mkdir()
+    with zipfile.ZipFile(tmp_path / "french" / D.FRENCH_URL.rsplit("/", 1)[-1], "w") as z:
+        z.writestr("6_Portfolios_ME_Prior_12_2.csv", FRENCH_SAMPLE)
+    assert list(D.french_momentum().index) == [pd.Period("2023-12", "M")]
+    assert len(D.french_momentum(final=True)) == 2

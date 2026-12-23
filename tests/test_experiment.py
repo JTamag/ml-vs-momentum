@@ -50,12 +50,22 @@ def test_next_id_follows_existing_runs(sandbox):
 
 
 def test_save_run_writes_snapshot_stats_and_log(sandbox, table, capsys):
-    data_dir = sandbox / "data"
-    data_dir.mkdir()
-    (data_dir / "prices.csv").write_text("date,A\n2024-01-02,100\n", encoding="utf-8")
-    expected_fp = hashlib.sha256((data_dir / "prices.csv").read_bytes()).hexdigest()[:12]
+    prices = sandbox / "data" / "prices"
+    prices.mkdir(parents=True)
+    (prices / "B.csv").write_text("date,adj_close\n2023-01-02,50\n", encoding="utf-8")
+    (prices / "A.csv").write_text("date,adj_close\n2023-01-02,100\n", encoding="utf-8")
+    h = hashlib.sha256()
+    for name in ["A.csv", "B.csv"]:                     # every price file, in name order
+        h.update(name.encode())
+        h.update((prices / name).read_bytes())
+    expected_fp = h.hexdigest()[:12]
+    comparison = pd.DataFrame([{"strategy": "Momentum (with costs)", "versus": "Buy & hold SPY",
+                                "sharpe_diff": 0.1, "sharpe_low": -0.2, "sharpe_high": 0.4, "cagr_diff": 0.02,
+                                "cagr_low": -0.01, "cagr_high": 0.05, "block_days": 21, "resamples": 10000,
+                                "seed": 0}])
 
-    first = E.save_run("Equal Weight!", table, console_text="report", note="added EW")
+    first = E.save_run("Equal Weight!", table, console_text="report", note="added EW",
+                       comparison=comparison, extra={"average_members": 501.2})
     second = E.save_run("trend filter", table)
 
     assert first.name == "exp_001_equal_weight"
@@ -66,7 +76,12 @@ def test_save_run_writes_snapshot_stats_and_log(sandbox, table, capsys):
     assert snapshot["git_commit"] == "uncommitted"  # the sandbox is not a git repo
     assert snapshot["variants"] == list(table.index)
     assert snapshot["change_vs_previous"] == "added EW"
-    assert snapshot["universe_size"] == len(E.C.UNIVERSE)
+    assert snapshot["membership_commit"] == "f4ded53582bf937f7c002fb0f27640603f8c841e"
+    assert snapshot["average_members"] == 501.2 and "universe_size" not in snapshot
+    assert snapshot["data_fingerprint"] == expected_fp
+    saved = pd.read_csv(first / "comparison.csv")
+    assert list(saved.columns) == list(comparison.columns) and saved["sharpe_high"].iloc[0] == 0.4
+    assert not (second / "comparison.csv").exists()
     assert (first / "output.txt").read_text(encoding="utf-8") == "report"
     assert (first / "stats.csv").exists()
     assert not (second / "output.txt").exists()

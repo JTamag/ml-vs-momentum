@@ -56,6 +56,11 @@ def member_files(tmp_path, monkeypatch):
     symbols[U.COLUMNS].to_csv(path, index=False)
     monkeypatch.setattr(U, "SYMBOLS_FILE", path)
     monkeypatch.setattr(C, "TOP_N", 3)
+    months = pd.period_range("2011-01", "2023-12", freq="M")          # no download in tests
+    monkeypatch.setattr(D, "french_momentum", lambda final=False: pd.Series(
+        np.random.default_rng(2).normal(0.01, 0.04, len(months)), index=months))
+    import inference as I
+    monkeypatch.setattr(I, "RESAMPLES", 200)                         # keep the test quick
 
 
 def test_get_prices_stops_before_the_holdout_by_default(cache):

@@ -213,6 +213,45 @@ def benchmark_prices(name: str = "SPY", final: bool = False) -> pd.Series:
     return _before_holdout(read_price_file(name)[["adj_close"]], final)["adj_close"]
 
 
+FRENCH_URL = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/6_Portfolios_ME_Prior_12_2_CSV.zip"
+
+
+def parse_french(text: str, column: str = "BIG HiPRIOR") -> pd.Series:
+    """One column of the first table ("Average Value Weighted Returns -- Monthly") of a
+    Kenneth French portfolio file, as monthly returns in decimals (the file is in percent)."""
+    lines = text.splitlines()
+    title = next(i for i, line in enumerate(lines) if "Average Value Weighted Returns -- Monthly" in line)
+    at = next(i for i in range(title + 1, len(lines)) if lines[i].strip())
+    header = [h.strip() for h in lines[at].split(",")]
+    col = header.index(column)
+    out = {}
+    for line in lines[at + 1:]:
+        parts = [p.strip() for p in line.split(",")]
+        if len(parts) < len(header) or not (parts[0].isdigit() and len(parts[0]) == 6):
+            break                                     # the table ends at the first other line
+        value = float(parts[col])
+        if value > -99.99:                            # -99.99 means missing
+            out[pd.Period(f"{parts[0][:4]}-{parts[0][4:]}", "M")] = value / 100
+    return pd.Series(out, name=column, dtype=float)
+
+
+def french_momentum(final: bool = False) -> pd.Series:
+    """Monthly returns of Kenneth French's large-company, high-momentum portfolio (BIG HiPRIOR),
+    stopping before HOLDOUT_START unless final=True. Downloaded once into data/raw/french/."""
+    import zipfile
+    path = RAW_DIR / "french" / FRENCH_URL.rsplit("/", 1)[-1]
+    if not path.exists():
+        import requests
+        r = requests.get(FRENCH_URL, timeout=60, headers={"User-Agent": "Mozilla/5.0 (research script)"})
+        r.raise_for_status()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(r.content)
+    with zipfile.ZipFile(path) as z:
+        text = z.read(z.namelist()[0]).decode("latin-1")
+    s = parse_french(text)
+    return s if final else s[s.index < pd.Period(HOLDOUT_START, "M")]
+
+
 def load_panel(final: bool = False) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Adjusted close, dollar volume and membership, one column per company_id, on SPY's dates."""
     symbols = U.load_symbols()

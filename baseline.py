@@ -217,45 +217,46 @@ def tracking(daily: pd.Series, fund: pd.Series, start: str, end: str) -> dict:
     }
 
 
-def run(adj: pd.DataFrame, members: pd.DataFrame, benchmark: pd.Series,
-        last_day: dict | None = None, bankrupt=()) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Run all variants on the index members of each day, through the same backtest and costs."""
+MOMENTUM = "Momentum (with costs)"
+
+
+def run(adj: pd.DataFrame, members: pd.DataFrame, benchmark: pd.Series, rsp: pd.Series | None = None,
+        last_day: dict | None = None, bankrupt=(), first_decision: str | None = None
+        ) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Momentum against equal weight, SPY and RSP, on the index members of each day.
+
+    Every variant goes through the same backtest and costs. With first_decision, no decision
+    is taken before that day, every strategy starts in cash, and the comparison window starts
+    on the first day the new positions earn (first_decision + DELAY rows). The trend filter
+    was rejected in experiment 2 and is not run.
+    """
     universe = list(adj.columns)
     prices = adj.copy()
     prices[C.BENCHMARK] = benchmark.reindex(adj.index)
+    if rsp is not None:
+        prices["RSP"] = rsp.reindex(adj.index)
     exits = {"last_day": last_day, "bankrupt": bankrupt}
 
-    W_plain = target_weights(prices, universe, C.TOP_N, C.LOOKBACK, C.SKIP, members=members)
-    W_trend = target_weights(prices, universe, C.TOP_N, C.LOOKBACK, C.SKIP, benchmark=C.BENCHMARK,
-                             trend_window=C.TREND_WINDOW, members=members)
+    W_mom = target_weights(prices, universe, C.TOP_N, C.LOOKBACK, C.SKIP, members=members)
     W_equal = equal_weights(prices, universe, members)
+    if first_decision is not None:
+        decision = month_end_dates(prices.index)[month_end_dates(prices.index) <= pd.Timestamp(first_decision)][-1]
+        for W in (W_mom, W_equal):
+            W.loc[W.index < decision] = np.nan              # nothing decided before: start in cash
+    else:
+        decision = W_mom.index[(W_mom.fillna(0.0).sum(axis=1) > 0).argmax()]
 
-    bt_plain = backtest(prices, W_plain, C.COST_BPS_PER_SIDE, C.DELAY, **exits)
-    bt_trend = backtest(prices, W_trend, C.COST_BPS_PER_SIDE, C.DELAY, **exits)
+    bt_mom = backtest(prices, W_mom, C.COST_BPS_PER_SIDE, C.DELAY, **exits)
     bt_equal = backtest(prices, W_equal, C.COST_BPS_PER_SIDE, C.DELAY, **exits)
-    first_decision = W_plain.index[(W_plain.fillna(0.0).sum(axis=1) > 0).argmax()]
-    bt_bench = backtest(prices, buy_once(prices, C.BENCHMARK, first_decision), C.COST_BPS_PER_SIDE, C.DELAY)
+    columns = {"Momentum (no costs)": (bt_mom, "gross"), MOMENTUM: (bt_mom, "net"),
+               "Equal weight (with costs)": (bt_equal, "net")}
+    for name in [C.BENCHMARK] + (["RSP"] if rsp is not None else []):
+        columns[f"Buy & hold {name}"] = (backtest(prices, buy_once(prices, name, decision),
+                                                  C.COST_BPS_PER_SIDE, C.DELAY), "net")
 
-    daily = pd.DataFrame({
-        "Momentum (no costs)": bt_plain["gross"],
-        "Momentum (with costs)": bt_plain["net"],
-        "Momentum + trend filter (with costs)": bt_trend["net"],
-        "Equal-weight universe": bt_equal["net"],
-        f"Buy & hold {C.BENCHMARK}": bt_bench["net"],
-    })
-    turnover = {
-        "Momentum (no costs)": bt_plain["turnover"],
-        "Momentum (with costs)": bt_plain["turnover"],
-        "Momentum + trend filter (with costs)": bt_trend["turnover"],
-        "Equal-weight universe": bt_equal["turnover"],
-        f"Buy & hold {C.BENCHMARK}": bt_bench["turnover"],
-    }
-
-    # Comparisons over the same window: from the first day any strategy holds stocks
-    first_pos = bt_plain.index[(bt_plain["gross"] != 0).argmax()]
-    daily = daily.loc[first_pos:]
-    table = pd.DataFrame({k: perf_stats(daily[k], turnover[k][daily.index]) for k in daily})
-
+    start = prices.index[prices.index.get_loc(decision) + C.DELAY]      # first day the positions earn
+    daily = pd.DataFrame({k: bt[col] for k, (bt, col) in columns.items()}).loc[start:]
+    table = pd.DataFrame({k: perf_stats(daily[k], bt["turnover"].loc[start:]) for k, (bt, _) in columns.items()})
     return daily, table.T
 
 
@@ -305,26 +306,41 @@ def main(argv=None) -> None:
         return
 
     import data as D
+    import inference as I
     adj, members, last_day, bankrupt = load_members()
-    daily, table = run(adj, members, D.benchmark_prices(C.BENCHMARK), last_day, bankrupt)
+    daily, table = run(adj, members, D.benchmark_prices(C.BENCHMARK), D.benchmark_prices("RSP"),
+                       last_day, bankrupt, first_decision=C.FIRST_DECISION)
+    versus = [c for c in daily.columns if c not in ("Momentum (no costs)", MOMENTUM)]
+    comparison = I.comparison_table(daily, MOMENTUM, versus, resamples=I.RESAMPLES)
+    monthly = (1 + daily["Momentum (no costs)"]).groupby(daily.index.to_period("M")).prod() - 1
+    french = D.french_momentum()
+    french_corr = float(pd.concat([monthly, french], axis=1).dropna().corr().iloc[0, 1])
+    average_members = float(members.loc[daily.index].sum(axis=1).mean())
     C.FIG_DIR.mkdir(exist_ok=True)
 
     fmt = table.copy()
-
     for col in ["CAGR", "Vol", "MaxDD"]:
         fmt[col] = fmt[col].map("{:.1%}".format)
     fmt["Sharpe"] = fmt["Sharpe"].map("{:.2f}".format)
-    if "Turnover/yr" in fmt:
-        fmt["Turnover/yr"] = fmt["Turnover/yr"].map(lambda x: "" if pd.isna(x) else f"{x:.1f}x")
+    fmt["Turnover/yr"] = fmt["Turnover/yr"].map(lambda x: "" if pd.isna(x) else f"{x:.1f}x")
+    ranges = "\n".join(
+        f"  {r.strategy} vs {r.versus}: Sharpe {r.sharpe_diff:+.2f} [{r.sharpe_low:+.2f}, {r.sharpe_high:+.2f}], "
+        f"yearly return {r.cagr_diff:+.1%} [{r.cagr_low:+.1%}, {r.cagr_high:+.1%}]"
+        for r in comparison.itertuples())
 
     report = "\n".join([
         f"Period: {daily.index[0].date()} to {daily.index[-1].date()}",
-        f"Cost per side: {C.COST_BPS_PER_SIDE} bps | Top {C.TOP_N} | "
-        f"lookback {C.LOOKBACK}d skip {C.SKIP}d",
+        f"First decision {C.FIRST_DECISION}; every strategy starts in cash",
+        f"Universe: S&P 500 members of each day, {average_members:.0f} on average, including companies that left",
+        f"Cost per side: {C.COST_BPS_PER_SIDE} bps | Top {C.TOP_N} | lookback {C.LOOKBACK}d skip {C.SKIP}d",
         "",
         fmt.to_string(),
         "",
-        "Universe: the S&P 500 members of each day, including companies that later left.",
+        f"Differences with 90% ranges ({I.RESAMPLES:,} resamples of {I.BLOCK_DAYS}-day blocks, seed {I.SEED}):",
+        ranges,
+        "",
+        f"Cross-check: monthly correlation of momentum (no costs) with Kenneth French's large-company "
+        f"high-momentum portfolio: {french_corr:.2f} (below about 0.85 would point to a mistake)",
     ])
     print("\n" + report)
 
@@ -348,6 +364,9 @@ def main(argv=None) -> None:
             note=args.note,
             period=(daily.index[0], daily.index[-1]),
             data_dates=(adj.index[0], adj.index[-1]),
+            comparison=comparison,
+            extra={"average_members": round(average_members, 1), "first_decision": C.FIRST_DECISION,
+                   "french_correlation": round(french_corr, 3)},
         )
 
     plt.show()

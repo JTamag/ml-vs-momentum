@@ -72,12 +72,15 @@ python baseline.py --save shorter_lookback --note "Testing 63d lookback"
 python baseline.py --save test_costs --note "Changed cost bps" --no-chart
 ```
 
-The first run downloads prices to `data/prices.csv`. Delete it to refresh.
+It needs the member prices from step 4 below. The first run also downloads Kenneth
+French's momentum portfolios into `data/raw/french/` for a cross-check.
 
 When an experiment is saved:
 1. It creates `results/exp_NNN_<name>/` containing:
    - `config_snapshot.json` (full parameters, git commit, and data fingerprint)
    - `stats.csv` (standardized performance metrics)
+   - `comparison.csv` (momentum against each benchmark: differences in Sharpe and yearly
+     return, with 90% ranges from 10,000 resamples of 21-day blocks)
    - `output.txt` (console report)
    - `equity.png` (equity curves and drawdowns chart)
 2. Appends a tracking row to `results/runs.csv`.
