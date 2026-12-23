@@ -38,6 +38,26 @@ def cache(tmp_path, monkeypatch):
     plt.close("all")
 
 
+@pytest.fixture
+def member_files(tmp_path, monkeypatch):
+    """S&P 500 member prices and a member list in a temporary folder, running past the holdout
+    start, so baseline.main() never needs the real data (which GitHub's test machine lacks)."""
+    import universe as U
+    monkeypatch.setattr(D, "PRICES_DIR", tmp_path / "member_prices")
+    days = pd.bdate_range("2011-01-03", "2024-06-28")
+    rng = np.random.default_rng(1)
+    tickers = [f"C{i}" for i in range(6)]
+    for name in tickers + ["SPY", "RSP"]:
+        adj = 100 * np.cumprod(1 + rng.normal(0.0004, 0.012, len(days)))
+        D.write_price_file(name, pd.DataFrame({"adj_close": adj, "close": adj, "volume": 1e6}, index=days), "yahoo")
+    symbols = pd.DataFrame([{"company_id": t, "name": t, "index_ticker": t, "start_date": "2005-01-03",
+                             "end_date": "", "source": "yahoo", "source_symbol": t, "note": ""} for t in tickers])
+    path = tmp_path / "symbols.csv"
+    symbols[U.COLUMNS].to_csv(path, index=False)
+    monkeypatch.setattr(U, "SYMBOLS_FILE", path)
+    monkeypatch.setattr(C, "TOP_N", 3)
+
+
 def test_get_prices_stops_before_the_holdout_by_default(cache):
     prices = D.get_prices()
     assert prices.index.max() < HOLDOUT
@@ -68,7 +88,7 @@ def test_fresh_download_saves_every_date_but_returns_only_pre_holdout(tmp_path, 
     assert saved.index.max() >= HOLDOUT
 
 
-def test_baseline_backtest_period_ends_before_the_holdout(cache, capsys):
+def test_baseline_backtest_period_ends_before_the_holdout(cache, member_files, capsys):
     B.main([])
     period = next(line for line in capsys.readouterr().out.splitlines() if line.startswith("Period:"))
     end = pd.Timestamp(period.split(" to ")[-1])
