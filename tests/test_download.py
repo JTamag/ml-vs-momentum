@@ -478,6 +478,18 @@ def test_late_big_moves_are_checked_against_tiingo(sandbox):
     assert verdicts == {"2019-05-01": "agrees", "2019-09-03": "decide by hand"}
 
 
+def test_a_late_move_decided_by_hand_is_no_longer_open(sandbox, monkeypatch, capsys):
+    right = prices("2006-12-01", "2020-12-31", seed=26)
+    right.loc[right.index >= "2019-05-01", "adj_close"] *= 1.4          # a real +40% day, no third source
+    fake = FakeSources({("yahoo", "AAA"): right})
+    D.download(wait=False, only=["AAA"], sources=fake, today=TODAY)
+    D.check_late_moves(0.3, wait=False, sources=fake, today=TODAY)
+    assert "1 to decide by hand" in capsys.readouterr().out
+    monkeypatch.setitem(D.DAY_DECISIONS, ("AAA", "2019-05-01"), "keep")
+    D.check_late_moves(0.3, wait=False, sources=fake, today=TODAY)       # resumes from saved results
+    assert "1 decided by hand, 0 to decide by hand" in capsys.readouterr().out
+
+
 def test_a_hand_decision_can_cover_a_day_the_check_did_not_flag(monkeypatch):
     # TFCFA: Tiingo moved a spin-off adjustment to the wrong day, so two days need fixing
     r = rows([("A", "2008-01-02", "")], cid="A")

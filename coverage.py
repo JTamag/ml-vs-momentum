@@ -177,9 +177,11 @@ def main() -> None:
     moves = {c: m for c in adj.columns if (m := D.big_moves(adj[[c]].dropna().set_axis(["adj_close"], axis=1)))}
     print(f"Flagged for review: {len(review)} companies. Daily moves above 50% before "
           f"{C.HOLDOUT_START}: {len(moves)} companies.")
-    changed = sum(len(s.get("changed_days", [])) for s in progress.values())
+    changed = [d for s in progress.values() for d in s.get("changed_days", [])]
+    by_hand = sum(str(d[-1]).startswith("decided by hand") for d in changed)
     left = {c: len(s["open_days"]) for c, s in progress.items() if s.get("open_days")}
-    print(f"Days changed by a majority of three sources: {changed}. Days left for a decision by hand: "
+    print(f"Days changed: {len(changed)} ({len(changed) - by_hand} by a majority of three sources, "
+          f"{by_hand} decided by hand). Days left for a decision by hand: "
           f"{sum(left.values())}" + (f" ({', '.join(left)})" if left else ""))
     print(f"Company pairs with the same price history while both were members: {len(twins)}")
     if len(twins):

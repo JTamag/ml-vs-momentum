@@ -142,6 +142,21 @@ DAY_DECISIONS: dict[tuple[str, str], str | tuple[str, str] | float] = {
     **{("TFCFA-201903", d): ("wiki", "FOXA") for d in
        ["2013-06-19", "2013-06-20", "2013-06-21", "2013-06-24", "2013-06-25",
         "2013-06-26", "2013-06-27", "2013-06-28", "2013-07-01"]},
+    # Moves above 25% after WIKI's end with no third source (Tiingo has no matching series under
+    # the index tickers). Yahoo's adjusted and unadjusted returns are the same, none reverses the
+    # next day, and each matches the news of that day.
+    # COVID crash and the rebound of 24 March 2020
+    ("ADS-202006", "2020-03-16"): "keep",
+    ("ADS-202006", "2020-03-18"): "keep",
+    ("ADS-202006", "2020-03-24"): "keep",
+    ("GPS-202202", "2020-03-24"): "keep",
+    ("SKYD", "2020-03-24"): "keep",
+    # refiners jumped on Pfizer's vaccine news
+    ("HFC-202106", "2020-11-09"): "keep",
+    # ViacomCBS: banks sold the holdings of Archegos, a fund that had collapsed
+    ("SKYD", "2021-03-26"): "keep",
+    # Paramount cut its dividend after a loss
+    ("SKYD", "2023-05-04"): "keep",
 }
 
 
@@ -1043,11 +1058,18 @@ def check_late_moves(threshold: float, wait: bool = True, sources: Sources | Non
         checks[cid] = out
         save_progress(progress)
         for row in out:
-            if row[-1] != "agrees":
+            if late_move_open(cid, row):
                 print(f"{cid:14} {row}", flush=True)
-    open_ = sum(1 for v in checks.values() for row in v if row[-1] != "agrees")
-    print(f"Moves above {threshold:.0%} checked in {len(checks)} companies; {open_} to decide by hand.")
+    unsettled = [(cid, row) for cid, v in checks.items() for row in v if row[-1] != "agrees"]
+    open_ = sum(late_move_open(cid, row) for cid, row in unsettled)
+    print(f"Moves above {threshold:.0%} checked in {len(checks)} companies; {len(unsettled) - open_} "
+          f"decided by hand, {open_} to decide by hand.")
     return progress
+
+
+def late_move_open(cid: str, row: list) -> bool:
+    """A late move that Tiingo did not confirm and that DAY_DECISIONS does not decide."""
+    return row[-1] != "agrees" and (cid, row[0]) not in DAY_DECISIONS
 
 
 def check_wiki_sample(n: int = 20, seed: int = 0, sources: Sources | None = None,
