@@ -71,6 +71,24 @@ def test_a_december_model_uses_only_months_already_known():
     assert pd.Timestamp("2012-11-30") not in trained_on
 
 
+def test_the_model_gets_its_rows_labelled_by_decision_and_stock():
+    prices = made_up(n_stocks=20, start="2011-06-01", end="2013-12-31")
+    decisions = WF.decision_days(prices.index, start="2011-06-30")
+    labels = WF.rank_scale(WF.forward_returns(prices, decisions), WF.eligible(prices, None, decisions))
+    given = []
+
+    def fit(X, y):
+        given.append((X, y))
+
+    WF.walk_forward(fit, lambda m, X: X["x"], lambda d: pd.DataFrame({"x": 0.0}, index=prices.columns),
+                    labels, decisions, prices.index, first="2012-12-31", last="2013-11-29")
+    X, y = given[0]
+    assert X.index.names == ["decision", "stock"] and X.index.equals(y.index)
+    months = X.index.get_level_values("decision").unique()
+    assert months[-1] == pd.Timestamp("2012-10-31") and len(months) == 17   # 2011-06 to 2012-10
+    assert y.loc[pd.Timestamp("2012-10-31")].equals(labels.loc["2012-10-31"].dropna())
+
+
 def test_each_december_model_makes_that_decision_and_the_next_eleven():
     prices = made_up(n_stocks=10, start="2011-06-01", end="2014-12-31")
     decisions = WF.decision_days(prices.index, start="2011-06-30")

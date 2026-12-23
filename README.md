@@ -110,7 +110,7 @@ ignores, because Tiingo's data may not be shared.
 - `baseline.py`     monthly top-N momentum and the backtest (drift, costs, companies that leave)
 - `inference.py`    90% ranges for differences between strategies (block bootstrap)
 - `features.py`     the model's ten inputs (returns, volatility, beta, volume...), ranked each day
-- `model.py`        the models that rank stocks: ridge (a weighted sum of the inputs), LightGBM next
+- `model.py`        the models that rank stocks: ridge (a weighted sum of the inputs) and LightGBM (many small decision trees)
 - `report.py`       the plan's report for a model: rank correlation, fifths, costs, without the best stock, 90% ranges
 - `walkforward.py`  retrain each December on earlier months only; `python walkforward.py`
                     checks that momentum through it matches the backtest

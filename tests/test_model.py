@@ -67,3 +67,67 @@ def test_fit_skips_rows_with_a_missing_value_and_predict_matches_inputs_by_name(
     scores = M.predict_ridge(model, X[["d", "c", "b", "a"]])         # columns in another order
     assert scores.to_numpy() == pytest.approx(X.to_numpy() @ model.to_numpy())
     assert list(scores.index) == list(X.index)
+
+
+# LightGBM
+
+def panel(months=30, stocks=150, seed=0):
+    """Made-up rows indexed by (decision, stock). The result depends on two inputs together:
+    up when a and b have the same sign, down when they differ. Neither alone says anything."""
+    rng = np.random.default_rng(seed)
+    days = pd.date_range("2010-01-31", periods=months, freq="ME")
+    index = pd.MultiIndex.from_product([days, [f"S{i:03d}" for i in range(stocks)]], names=["decision", "stock"])
+    X = pd.DataFrame(rng.uniform(-0.5, 0.5, size=(len(index), 3)), index=index, columns=["a", "b", "c"])
+    signal = 0.2 * np.sign(X["a"]) * np.sign(X["b"])
+    return X, signal + 0.1 * rng.standard_normal(len(index)), signal
+
+
+def test_lightgbm_learns_what_depends_on_two_inputs_at_once():
+    X, y, _ = panel()
+    X_new, _, truth = panel(months=1, seed=9)
+    trees = M.fit_lgb(X, y, rounds=100)
+    ridge = M.fit_ridge(X, y)
+    assert M.predict_lgb(trees, X_new).corr(truth, method="spearman") > 0.8
+    assert abs(M.predict_ridge(ridge, X_new).corr(truth, method="spearman")) < 0.2
+
+
+def test_lightgbm_gives_the_same_predictions_every_time_and_with_any_number_of_threads():
+    X, y, _ = panel(months=26)
+    first, second = M.fit_lgb(X, y, rounds=50), M.fit_lgb(X, y, rounds=50)
+    assert np.array_equal(M.predict_lgb(first, X), M.predict_lgb(second, X))
+    one = M.train_lgb(X, y, 15, 200, seed=0, rounds=50, num_threads=1)
+    three = M.train_lgb(X, y, 15, 200, seed=0, rounds=50, num_threads=3)
+    assert np.array_equal(one.predict(X.to_numpy()), three.predict(X.to_numpy()))
+
+
+def test_the_choice_is_made_on_the_last_24_months_without_the_month_before(monkeypatch):
+    X, y, _ = panel(months=30)
+    months = X.index.get_level_values(0).unique()
+    seen = []
+    real = M.train_lgb
+
+    def spy(X_, y_, leaves, min_rows, seed, rounds=M.ROUNDS, **extra):
+        seen.append((X_.index.get_level_values(0).unique(), leaves, min_rows, seed))
+        return real(X_, y_, leaves, min_rows, seed, rounds=20, **extra)
+
+    monkeypatch.setattr(M, "train_lgb", spy)
+    model = M.fit_lgb(X, y)
+    choosing, final = seen[:6], seen[6:]
+    assert [(lv, mr) for _, lv, mr, _ in choosing] == [(7, 200), (7, 1000), (15, 200), (15, 1000), (31, 200), (31, 1000)]
+    assert all(list(m) == list(months[:5]) and seed == 0 for m, _, _, seed in choosing)   # 30 - 24 - 1 = 5
+    assert all(list(m) == list(months) for m, *_ in final) and [s for *_, s in final] == [0, 1, 2, 3, 4]
+    assert model.choice == model.validation.idxmax() and len(model.validation) == 6
+
+
+def test_predictions_are_the_average_of_the_seeds():
+    X, y, _ = panel(months=26)
+    model = M.fit_lgb(X, y, rounds=30)
+    each = np.array([b.predict(X.to_numpy()) for b in model.boosters])
+    assert len(model.boosters) == 5 and not np.allclose(each[0], each[1])      # the seeds differ
+    assert M.predict_lgb(model, X[["c", "b", "a"]]).to_numpy() == pytest.approx(each.mean(axis=0))
+
+
+def test_too_few_months_to_hold_back_24_is_an_error():
+    X, y, _ = panel(months=25)
+    with pytest.raises(ValueError, match="too few"):
+        M.fit_lgb(X, y, rounds=10)

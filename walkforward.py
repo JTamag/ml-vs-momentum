@@ -85,8 +85,9 @@ def walk_forward(fit: Callable, predict: Callable, features: Callable[[pd.Timest
     """Predictions for every test decision, one row per decision.
 
     features(d) gives a stock-by-input table for decision d. fit(X, y) trains on stacked rows of
-    the months already known; predict(model, X) scores one decision's stocks. Each December's
-    model makes that decision and the next eleven, up to last.
+    the months already known, indexed by (decision, stock) so a model can tell the months
+    apart; predict(model, X) scores one decision's stocks. Each December's model makes that
+    decision and the next eleven, up to last.
     """
     known = known_on(decisions, index)
     tests = [d for d in decisions if pd.Timestamp(first) <= d <= pd.Timestamp(last)]
@@ -95,13 +96,15 @@ def walk_forward(fit: Callable, predict: Callable, features: Callable[[pd.Timest
     for k, start in enumerate(starts):
         until = starts[k + 1] if k + 1 < len(starts) else pd.Timestamp(last) + pd.Timedelta(days=1)
         months = [d for d in labels.index if d in known.index and known[d] <= start]
-        X, y = [], []
+        X, y, used = [], [], []
         for d in months:
             row = labels.loc[d].dropna()
             if len(row):
                 X.append(features(d).reindex(row.index))
                 y.append(row)
-        model = fit(pd.concat(X) if X else None, pd.concat(y) if y else None)
+                used.append(d)
+        keys = dict(keys=used, names=["decision", "stock"])
+        model = fit(pd.concat(X, **keys) if X else None, pd.concat(y, **keys) if y else None)
         for d in tests:
             if start <= d < until:
                 out[d] = predict(model, features(d))

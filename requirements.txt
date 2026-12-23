@@ -5,3 +5,4 @@ scipy
 yfinance
 requests
 python-dotenv
+lightgbm==4.7.0
