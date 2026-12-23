@@ -96,3 +96,17 @@ def model_report(predictions: pd.DataFrame, labels: pd.DataFrame, prices: pd.Dat
     return {"ic": ic, "fifths": pd.Series(fifths), "costs": pd.DataFrame(costs).T,
             "best_stock": best, "best_contribution": float(contribution[best]),
             "without_best": pd.Series(without), "ranges": ranges, "daily": model}
+
+
+def verdict(ranges: pd.DataFrame) -> str:
+    """The plan's rule: the model counts as better only if its Sharpe after costs beats both
+    equal weight and momentum, with both 90% ranges fully above zero. If only one range is,
+    say which comparison it won; if neither is, there is no evidence that the model helps."""
+    won = ranges.loc[ranges["sharpe_low"] > 0, "versus"].tolist()
+    lost = [v for v in ranges["versus"] if v not in won]
+    if not lost:
+        return f"better: its Sharpe beats {' and '.join(won)}, with every 90% range fully above zero"
+    if won:
+        return (f"better than {' and '.join(won)} only (90% range fully above zero); "
+                f"not shown against {' and '.join(lost)}")
+    return "no evidence that the model helps: no 90% range of the Sharpe difference is fully above zero"

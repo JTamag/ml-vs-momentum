@@ -16,9 +16,14 @@ December makes that decision and the next eleven: tests run from 31 December 201
 to the final check (step 7).
 
 Score: the Spearman rank correlation between prediction and result, each month, then averaged.
+
+Run: python walkforward.py                       step 5's check: momentum through the test
+     python walkforward.py --model ridge         a model through the test, with the plan's report
+     python walkforward.py --model lightgbm --save NAME --note "..."   and save it as an experiment
 """
 from __future__ import annotations
 
+import argparse
 from typing import Callable
 
 import numpy as np
@@ -30,6 +35,8 @@ import config as C
 TRAIN_START = "2008-01-31"
 FIRST_TEST = C.FIRST_DECISION            # 31 December 2012
 LAST_TEST = "2023-11-30"
+MODELS = {"ridge": ("Ridge", "fit_ridge", "predict_ridge"),
+          "lightgbm": ("LightGBM", "fit_lgb", "predict_lgb")}
 
 
 def decision_days(index: pd.DatetimeIndex, start: str = TRAIN_START) -> pd.DatetimeIndex:
@@ -152,7 +159,7 @@ def momentum_through_walk_forward(prices: pd.DataFrame, members: pd.DataFrame | 
     return top_weights(preds, allowed, prices.index, top_n)
 
 
-def main() -> None:
+def check_momentum() -> None:
     """Step 5's check on the real data: momentum through the walk-forward test against the backtest.
 
     Prints only the largest daily difference between the two (no strategy results).
@@ -167,6 +174,132 @@ def main() -> None:
     print(f"Momentum through the walk-forward test against the backtest, {daily.index[0].date()} to "
           f"{daily.index[-1].date()}: largest daily difference {diff.max():.1e} over {len(diff)} days "
           f"({'the same' if diff.max() < 1e-10 else 'DIFFERENT'})")
+
+
+def run_model(name: str, save: str | None = None, note: str = "") -> dict:
+    """One model through the walk-forward test (2013-2023), with the plan's report (step 6).
+
+    Prints the report; with save, records the run like experiment 3 (results folder, runs.csv).
+    Equal weight and momentum are measured over the same days, through the same backtest.
+    """
+    import matplotlib.pyplot as plt
+    import data as D
+    import features as F
+    import inference as I
+    import model as M
+    import report as R
+    label, fit_name, predict_name = MODELS[name]
+    fit, predict = getattr(M, fit_name), getattr(M, predict_name)
+
+    adj, members, last_day, bankrupt = B.load_members()
+    _, dollar_volume, _ = D.load_panel()
+    spy, rsp = D.benchmark_prices(C.BENCHMARK), D.benchmark_prices("RSP")
+    decisions = decision_days(adj.index)
+    allowed = eligible(adj, members, decisions)
+    labels = rank_scale(forward_returns(adj, decisions, last_day=last_day, bankrupt=bankrupt), allowed)
+    fitted = []
+
+    def fit_and_keep(X, y):
+        fitted.append(fit(X, y))
+        return fitted[-1]
+
+    preds = walk_forward(fit_and_keep, predict, F.Features(adj, dollar_volume, spy, allowed),
+                         labels, decisions, adj.index)
+    daily, table = B.run(adj, members, spy, rsp, last_day, bankrupt, first_decision=FIRST_TEST)
+    others = daily[["Equal weight (with costs)", B.MOMENTUM]]
+    out = R.model_report(preds, labels, adj, allowed, others, last_day, bankrupt,
+                         top_n=C.TOP_N, resamples=I.RESAMPLES)
+    retrained = [d.date().isoformat() for d in retrain_days(decisions)]
+    main_row = f"{label} ({C.COST_BPS_PER_SIDE} bps)"
+
+    rows = out["costs"].rename(index=lambda k: f"{label} ({k})")
+    rows.loc[f"{label} without {out['best_stock']} ({C.COST_BPS_PER_SIDE} bps)"] = out["without_best"]
+    stats = pd.concat([rows, table.drop(index=["Momentum (no costs)"])])
+    ranges = out["ranges"].assign(strategy=main_row)
+    verdict = R.verdict(ranges)
+    ic, f = out["ic"], out["fifths"]
+
+    fmt = stats.copy()
+    for col in ["CAGR", "Vol", "MaxDD"]:
+        fmt[col] = fmt[col].map("{:.1%}".format)
+    fmt["Sharpe"] = fmt["Sharpe"].map("{:.2f}".format)
+    fmt["Turnover/yr"] = fmt["Turnover/yr"].map(lambda x: "" if pd.isna(x) else f"{x:.1f}x")
+    if name == "ridge":
+        learnt = pd.DataFrame({d[:4]: m for d, m in zip(retrained, fitted)})
+        learnt_text = f"Ridge weights learnt each December:\n{learnt.round(3).to_string()}"
+        learnt_extra = {"ridge_weights": {d: {k: round(float(v), 4) for k, v in m.items()}
+                                          for d, m in zip(retrained, fitted)}}
+    else:
+        choices = {d: list(m.choice) for d, m in zip(retrained, fitted)}
+        learnt_text = "Settings chosen each December (leaves, rows per leaf): " + ", ".join(
+            f"{d[:4]} {lv}/{mr}" for d, (lv, mr) in choices.items())
+        learnt_extra = {"lightgbm_choices": choices}
+
+    report = "\n".join([
+        f"Model: {label}, retrained each December from {retrained[0]} to {retrained[-1]} on earlier months only",
+        f"Period: {out['daily'].index[0].date()} to {out['daily'].index[-1].date()}",
+        f"Universe: S&P 500 members of each day, including companies that left | Top {C.TOP_N} | "
+        f"cost {C.COST_BPS_PER_SIDE} bps per side (also 10 and 40)",
+        "",
+        f"Monthly rank correlation ({int(ic['months'])} months): average {ic['average']:+.3f}, "
+        f"above zero in {ic['months_positive']:.0%} of months, t-statistic {ic['t_stat']:.2f}",
+        "Yearly return by fifth of the ranking, before costs: " + " | ".join(f"{k} {v:+.1%}" for k, v in f.items()),
+        "",
+        fmt.to_string(),
+        "",
+        f"The stock that added the most: {out['best_stock']} ({out['best_contribution']:+.1%} summed)",
+        f"{main_row} minus each, with 90% ranges ({I.RESAMPLES:,} resamples of {I.BLOCK_DAYS}-day blocks, seed {I.SEED}):",
+        *(f"  vs {r.versus}: Sharpe {r.sharpe_diff:+.2f} [{r.sharpe_low:+.2f}, {r.sharpe_high:+.2f}], "
+          f"yearly return {r.cagr_diff:+.1%} [{r.cagr_low:+.1%}, {r.cagr_high:+.1%}]" for r in ranges.itertuples()),
+        f"The plan's verdict: {verdict}",
+        "",
+        learnt_text,
+    ])
+    print("\n" + report)
+
+    curves = pd.concat([out["daily"].rename(main_row),
+                        daily[["Equal weight (with costs)", B.MOMENTUM, "Buy & hold SPY"]]], axis=1)
+    eq = (1 + curves).cumprod()
+    fig, ax = plt.subplots(2, 1, figsize=(12, 8), sharex=True, height_ratios=[3, 1.5])
+    eq.plot(ax=ax[0], logy=True)
+    ax[0].set_title(f"{label} against equal weight, momentum and SPY (start = 1, log scale)")
+    (eq / eq.cummax() - 1).plot(ax=ax[1], legend=False)
+    ax[1].set_title("Drawdowns")
+    fig.tight_layout()
+
+    if save:
+        from experiment import save_run
+        settings = ({"penalty": M.RIDGE_PENALTY, "intercept": False} if name == "ridge" else
+                    {"leaves": list(M.LEAVES), "min_rows": list(M.MIN_ROWS), "seeds": list(M.SEEDS),
+                     "rounds": M.ROUNDS, "validation_months": M.VALIDATION_MONTHS,
+                     "params": {k: v for k, v in M.lgb_params(0, 0, 0).items()
+                                if k not in ("num_leaves", "min_data_in_leaf", "seed")}})
+        save_run(name=save, table=stats, fig=fig, console_text=report, note=note,
+                 period=(out["daily"].index[0], out["daily"].index[-1]),
+                 data_dates=(adj.index[0], adj.index[-1]), comparison=ranges,
+                 extra={"model": label, "model_settings": settings, "inputs": list(F.INPUTS),
+                        "first_decision": FIRST_TEST, "retrain_days": retrained,
+                        "rank_correlation": {k: round(float(v), 4) for k, v in ic.items()},
+                        "fifths_before_costs": {k: round(float(v), 4) for k, v in f.items()},
+                        "best_stock": out["best_stock"], "verdict": verdict, **learnt_extra})
+    plt.close(fig)
+    return {**out, "stats": stats, "verdict": verdict, "fitted": fitted}
+
+
+def main(argv=None) -> None:
+    parser = argparse.ArgumentParser(description="The walk-forward test (step 5) and the model experiments (step 6)")
+    parser.add_argument("--model", choices=sorted(MODELS),
+                        help="run this model through the test and print the plan's report "
+                             "(without it: step 5's check that momentum matches the backtest)")
+    parser.add_argument("--save", metavar="NAME", help="with --model, save the run to results/exp_NNN_NAME/")
+    parser.add_argument("--note", default="", help="one line: what this run is")
+    args = parser.parse_args(argv)
+    if args.model is None:
+        if args.save:
+            parser.error("--save needs --model")
+        check_momentum()
+    else:
+        run_model(args.model, args.save, args.note)
 
 
 if __name__ == "__main__":

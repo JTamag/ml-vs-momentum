@@ -80,6 +80,9 @@ def _format_stats_csv(table: pd.DataFrame) -> pd.DataFrame:
 def _format_key_result(table: pd.DataFrame) -> str:
     """Builds a one-line summary for log.md."""
     parts = []
+    for name in [s for s in table.index if s.endswith("(20 bps)") and "without" not in s]:   # a model
+        r = table.loc[name]
+        parts.append(f"{name}: CAGR {r['CAGR']:.1%}, Sharpe {r['Sharpe']:.2f}, MaxDD {r['MaxDD']:.1%}")
     if "Momentum (with costs)" in table.index:
         r = table.loc["Momentum (with costs)"]
         parts.append(f"Mom net: CAGR {r['CAGR']:.1%}, Sharpe {r['Sharpe']:.2f}, MaxDD {r['MaxDD']:.1%}")

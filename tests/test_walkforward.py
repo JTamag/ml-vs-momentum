@@ -185,3 +185,74 @@ def test_momentum_through_the_walk_forward_test_matches_the_backtest(monkeypatch
     a = B.backtest(prices, W_wf, 20, B.C.DELAY)
     b = B.backtest(prices, W_bt, 20, B.C.DELAY)
     assert np.abs(a["net"] - b["net"]).max() < 1e-12
+
+
+# Running a model as an experiment (step 6)
+
+@pytest.fixture
+def member_history(tmp_path, monkeypatch):
+    """Made-up member prices from 2006 to mid-2024 in a temporary folder, so the full 2013-2023
+    schedule runs without the real data; results are saved to a temporary folder too."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import config as C
+    import data as D
+    import experiment as E
+    import inference as I
+    import universe as U
+    monkeypatch.setattr(D, "PRICES_DIR", tmp_path / "member_prices")
+    days = pd.bdate_range("2006-12-01", "2024-06-28")
+    rng = np.random.default_rng(3)
+    tickers = [f"C{i:02d}" for i in range(25)]
+    for name in tickers + ["SPY", "RSP"]:
+        adj = 100 * np.cumprod(1 + rng.normal(0.0003, 0.015, len(days)))
+        volume = rng.uniform(5e5, 2e6, len(days))
+        D.write_price_file(name, pd.DataFrame({"adj_close": adj, "close": adj, "volume": volume}, index=days), "yahoo")
+    symbols = pd.DataFrame([{"company_id": t, "name": t, "index_ticker": t, "start_date": "2005-01-03",
+                             "end_date": "", "source": "yahoo", "source_symbol": t, "note": ""} for t in tickers])
+    symbols[U.COLUMNS].to_csv(tmp_path / "symbols.csv", index=False)
+    monkeypatch.setattr(U, "SYMBOLS_FILE", tmp_path / "symbols.csv")
+    monkeypatch.setattr(C, "TOP_N", 5)
+    monkeypatch.setattr(I, "RESAMPLES", 100)
+    monkeypatch.setattr(C, "ROOT", tmp_path)                             # results are saved here
+    monkeypatch.setattr(E, "RESULTS", tmp_path / "results")
+    monkeypatch.setattr(E, "RUNS_LOG", tmp_path / "results" / "runs.csv")
+    monkeypatch.setattr(E, "_data_fingerprint", lambda: "made-up")
+    return tmp_path
+
+
+def test_a_model_runs_through_2013_to_2023_and_is_saved(member_history, capsys):
+    import json
+    WF.main(["--model", "ridge", "--save", "ridge test", "--note", "made-up prices"])
+    out = capsys.readouterr().out
+    period = next(line for line in out.splitlines() if line.startswith("Period:"))
+    assert period.endswith("to 2023-12-29")                              # nothing from 2024
+    assert "The plan's verdict:" in out and "Ridge weights learnt each December" in out
+    folder = member_history / "results" / "exp_001_ridge_test"
+    assert {p.name for p in folder.iterdir()} == {"config_snapshot.json", "stats.csv", "comparison.csv",
+                                                   "output.txt", "equity.png"}
+    snap = json.loads((folder / "config_snapshot.json").read_text(encoding="utf-8"))
+    assert snap["model"] == "Ridge" and snap["model_settings"] == {"penalty": 1.0, "intercept": False}
+    assert snap["retrain_days"][0] == "2012-12-31" and snap["retrain_days"][-1] == "2022-12-30"
+    assert len(snap["retrain_days"]) == 11 and len(snap["ridge_weights"]) == 11
+    strategies = pd.read_csv(folder / "stats.csv")["strategy"].tolist()
+    assert strategies[:4] == ["Ridge (no costs)", "Ridge (10 bps)", "Ridge (20 bps)", "Ridge (40 bps)"]
+    assert "Equal weight (with costs)" in strategies and "Momentum (with costs)" in strategies
+    comparison = pd.read_csv(folder / "comparison.csv")
+    assert comparison["versus"].tolist() == ["Equal weight (with costs)", "Momentum (with costs)"]
+    assert (comparison["strategy"] == "Ridge (20 bps)").all()
+    assert "exp_001_ridge_test" in (member_history / "results" / "runs.csv").read_text(encoding="utf-8")
+
+
+def test_lightgbm_runs_too_and_reports_its_yearly_choices(member_history, monkeypatch, capsys):
+    import functools
+    import model as M
+    monkeypatch.setattr(M, "fit_lgb", functools.partial(M.fit_lgb, rounds=5))   # quick
+    WF.main(["--model", "lightgbm"])
+    line = next(l for l in capsys.readouterr().out.splitlines() if l.startswith("Settings chosen"))
+    assert line.count("/") == 11 and not (member_history / "results").exists()   # nothing saved
+
+
+def test_save_needs_a_model():
+    with pytest.raises(SystemExit):
+        WF.main(["--save", "x"])

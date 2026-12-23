@@ -100,6 +100,16 @@ decision by hand. `coverage.py` also lists any two companies holding the same pr
 history, a sign that one was given the other's prices. Prices stay in `data/`, which git
 ignores, because Tiingo's data may not be shared.
 
+### 5. Run a model through the walk-forward test
+Each December from 2012 to 2022 the model is retrained on earlier months only, then picks the
+next twelve months' top 50. The report gives the monthly rank correlation, yearly returns by
+fifth of the ranking, results at 10, 20 and 40 bps, results without the best stock, and 90%
+ranges against equal weight and momentum over the same days:
+```powershell
+python walkforward.py                    # check: momentum through the test matches the backtest
+python walkforward.py --model ridge      # or lightgbm; add --save <name> --note "..." to record it
+```
+
 ## Files
 - `config.py`       all settings (universe, parameters, costs)
 - `data.py`         40-stock prices, and S&P 500 member prices by company (Yahoo, Tiingo, WIKI)
@@ -112,8 +122,8 @@ ignores, because Tiingo's data may not be shared.
 - `features.py`     the model's ten inputs (returns, volatility, beta, volume...), ranked each day
 - `model.py`        the models that rank stocks: ridge (a weighted sum of the inputs) and LightGBM (many small decision trees)
 - `report.py`       the plan's report for a model: rank correlation, fifths, costs, without the best stock, 90% ranges
-- `walkforward.py`  retrain each December on earlier months only; `python walkforward.py`
-                    checks that momentum through it matches the backtest
+- `walkforward.py`  retrain each December on earlier months only; runs a model with its
+                    report (`--model`), or checks that momentum through it matches the backtest
 - `experiment.py`   automatic experiment tracking and snapshot saving
 - `log.md`          log of every idea tried and rejected
 - `results/`        saved experiment runs and index

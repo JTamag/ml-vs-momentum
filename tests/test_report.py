@@ -76,3 +76,12 @@ def test_the_report_stops_at_end():
     out = R.model_report(perfect.loc[:"2009-11-30"], labels, prices, allowed, others,
                          end="2009-12-31", top_n=10, resamples=200)
     assert out["daily"].index[-1] == pd.Timestamp("2009-12-31")
+
+
+def test_the_verdict_follows_the_plans_rule():
+    def ranges(lows):
+        return pd.DataFrame({"versus": ["Equal weight", "Momentum"], "sharpe_low": lows})
+    assert R.verdict(ranges([0.01, 0.02])).startswith("better: its Sharpe beats Equal weight and Momentum")
+    assert R.verdict(ranges([0.01, -0.02])).startswith("better than Equal weight only")
+    assert R.verdict(ranges([-0.01, -0.02])).startswith("no evidence that the model helps")
+    assert R.verdict(ranges([0.0, 0.3])).startswith("better than Momentum only")      # touching zero is not above it
