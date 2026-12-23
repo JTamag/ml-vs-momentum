@@ -107,7 +107,11 @@ ignores, because Tiingo's data may not be shared.
 - `coverage.py`     how many member-days have no price, by year
 - `reference/`      membership files from [fja05680/sp500](https://github.com/fja05680/sp500) (MIT) and `symbols.csv`
 - `explore.py`      distribution, volatility, autocorrelation
-- `baseline.py`     monthly top-N momentum, trend filter, cost-aware backtest
+- `baseline.py`     monthly top-N momentum and the backtest (drift, costs, companies that leave)
+- `inference.py`    90% ranges for differences between strategies (block bootstrap)
+- `features.py`     the model's ten inputs (returns, volatility, beta, volume...), ranked each day
+- `walkforward.py`  retrain each December on earlier months only; `python walkforward.py`
+                    checks that momentum through it matches the backtest
 - `experiment.py`   automatic experiment tracking and snapshot saving
 - `log.md`          log of every idea tried and rejected
 - `results/`        saved experiment runs and index
