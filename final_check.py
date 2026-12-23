@@ -9,8 +9,9 @@ python final_check.py               the real run, January 2024 to the last full 
 Every strategy runs as before: momentum, equal weight, SPY and RSP, and ridge and LightGBM
 retrained each December (2023, 2024 and 2025) on earlier months only, choosing settings as in
 step 6. The first decision is 29 December 2023. The result is saved before it is printed, so a
-crash after seeing it cannot allow a second run. This is the only script that calls
-load_panel(final=True). No model, input or setting changes after the real run.
+crash after seeing it cannot allow a second run. Only this script and replay.py, which rebuilds
+the same run for its daily results, read prices from 2024 on. No model, input or setting changes
+after the real run.
 """
 from __future__ import annotations
 

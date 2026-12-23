@@ -1,6 +1,7 @@
 """Tests for the holdout lock: nothing from HOLDOUT_START on comes back by default."""
 import sys
 import types
+import zipfile
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -59,6 +60,7 @@ def member_files(tmp_path, monkeypatch):
     months = pd.period_range("2011-01", "2023-12", freq="M")          # no download in tests
     monkeypatch.setattr(D, "french_momentum", lambda final=False: pd.Series(
         np.random.default_rng(2).normal(0.01, 0.04, len(months)), index=months))
+    monkeypatch.setattr(D, "daily_cash", lambda days: pd.Series(0.0001, index=days))
     import inference as I
     monkeypatch.setattr(I, "RESAMPLES", 200)                         # keep the test quick
 
@@ -105,3 +107,46 @@ def test_explore_uses_only_pre_holdout_returns(cache, capsys):
     header = next(line for line in capsys.readouterr().out.splitlines() if "daily returns" in line)
     end = pd.Timestamp(header.split(" to ")[-1])
     assert end < HOLDOUT
+
+
+# Kenneth French's daily files, and cash
+
+FRENCH_DAILY = """Made up for this test, in the layout of the real file
+
+,Mkt-RF,SMB,RF
+20231227,    0.16,    0.12,    0.02
+20231228,    0.02,  -99.99,    0.02
+20231229,   -0.43,   -1.01,    0.01
+
+  Average Equal Weighted Returns -- Daily
+,Mkt-RF,SMB,RF
+20231227,    9.99,    9.99,    9.99
+"""
+
+
+def test_a_french_daily_file_gives_its_first_table_in_decimals():
+    table = D.parse_french_daily(FRENCH_DAILY)
+    assert table.shape == (3, 3) and list(table.columns) == ["Mkt-RF", "SMB", "RF"]
+    assert table.loc["2023-12-29"].tolist() == pytest.approx([-0.0043, -0.0101, 0.0001])
+    assert np.isnan(table.loc["2023-12-28", "SMB"])                  # -99.99 means missing
+
+
+def test_cash_keeps_its_last_rate_after_the_file_ends(monkeypatch):
+    monkeypatch.setattr(D, "french_text", lambda url: FRENCH_DAILY)
+    cash = D.daily_cash(pd.DatetimeIndex(["2023-12-28", "2023-12-29", "2024-01-02", "2024-01-03"]))
+    assert cash.tolist() == pytest.approx([0.0002, 0.0001, 0.0001, 0.0001])
+
+
+def test_a_day_missing_before_the_cash_file_ends_is_an_error(monkeypatch):
+    monkeypatch.setattr(D, "french_text", lambda url: FRENCH_DAILY)
+    with pytest.raises(ValueError, match="no cash rate for 2023-12-26"):
+        D.daily_cash(pd.DatetimeIndex(["2023-12-26", "2023-12-27"]))
+
+
+def test_a_french_file_that_was_downloaded_before_is_read_from_disk(tmp_path, monkeypatch):
+    monkeypatch.setattr(D, "RAW_DIR", tmp_path)
+    monkeypatch.setitem(sys.modules, "requests", None)               # a download would fail
+    (tmp_path / "french").mkdir()
+    with zipfile.ZipFile(tmp_path / "french" / "made_up.zip", "w") as z:
+        z.writestr("made_up.csv", FRENCH_DAILY)
+    assert D.french_text("https://example.com/files/made_up.zip") == FRENCH_DAILY

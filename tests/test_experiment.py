@@ -49,6 +49,13 @@ def test_next_id_follows_existing_runs(sandbox):
     assert E._next_id() == 8
 
 
+def test_next_id_also_follows_runs_without_an_experiment_folder(sandbox):
+    (sandbox / "results" / "exp_005_old").mkdir(parents=True)
+    (sandbox / "results" / "runs.csv").write_text("id,date,name\n5,2026-12-23,exp_005_old\n6,2026-12-23,final_check\n",
+                                                  encoding="utf-8")
+    assert E._next_id() == 7
+
+
 def test_save_run_writes_snapshot_stats_and_log(sandbox, table, capsys):
     prices = sandbox / "data" / "prices"
     prices.mkdir(parents=True)

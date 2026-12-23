@@ -49,8 +49,13 @@ def _data_fingerprint() -> str | None:
 
 
 def _next_id() -> int:
+    """One more than the highest number used so far, by an exp_NNN folder or in runs.csv (the
+    final check has number 6 there, but no exp_NNN folder)."""
     RESULTS.mkdir(exist_ok=True)
     ids = [int(m.group(1)) for p in RESULTS.iterdir() if (m := re.match(r"exp_(\d+)_", p.name))]
+    if RUNS_LOG.exists():
+        with open(RUNS_LOG, newline="", encoding="utf-8") as f:
+            ids += [int(row["id"]) for row in csv.DictReader(f)]
     return max(ids, default=0) + 1
 
 

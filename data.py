@@ -2,6 +2,7 @@
 
 get_prices()     adjusted closes for the 40 hand-picked stocks plus SPY (data/prices.csv)
 load_panel()     adjusted close, dollar volume and membership for every S&P 500 member
+daily_cash()     what cash paid each day, which the Sharpe ratio subtracts
 
 Run:
     python data.py              download member prices, one file per company in data/prices/
@@ -179,7 +180,7 @@ class TiingoBudgetUsed(Exception):
 # The 40-stock file
 
 def _before_holdout(prices: pd.DataFrame, final: bool) -> pd.DataFrame:
-    """Drop every date from HOLDOUT_START on, unless this is the final check."""
+    """Drop every date from HOLDOUT_START on, unless this is the final check or its replay."""
     if final:
         return prices
     return prices.loc[prices.index < pd.Timestamp(HOLDOUT_START)]
@@ -228,7 +229,24 @@ def benchmark_prices(name: str = "SPY", final: bool = False) -> pd.Series:
     return _before_holdout(read_price_file(name)[["adj_close"]], final)["adj_close"]
 
 
-FRENCH_URL = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/6_Portfolios_ME_Prior_12_2_CSV.zip"
+FRENCH_FOLDER = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/"
+FRENCH_URL = FRENCH_FOLDER + "6_Portfolios_ME_Prior_12_2_CSV.zip"
+CASH_URL = FRENCH_FOLDER + "F-F_Research_Data_Factors_daily_CSV.zip"
+CASH_NOTE = "daily returns minus cash (the RF column of Kenneth French's daily factors)"
+
+
+def french_text(url: str) -> str:
+    """The text of a zip file on Kenneth French's website, downloaded once into data/raw/french/."""
+    import zipfile
+    path = RAW_DIR / "french" / url.rsplit("/", 1)[-1]
+    if not path.exists():
+        import requests
+        r = requests.get(url, timeout=60, headers={"User-Agent": "Mozilla/5.0 (research script)"})
+        r.raise_for_status()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(r.content)
+    with zipfile.ZipFile(path) as z:
+        return z.read(z.namelist()[0]).decode("latin-1")
 
 
 def parse_french(text: str, column: str = "BIG HiPRIOR") -> pd.Series:
@@ -252,19 +270,32 @@ def parse_french(text: str, column: str = "BIG HiPRIOR") -> pd.Series:
 
 def french_momentum(final: bool = False) -> pd.Series:
     """Monthly returns of Kenneth French's large-company, high-momentum portfolio (BIG HiPRIOR),
-    stopping before HOLDOUT_START unless final=True. Downloaded once into data/raw/french/."""
-    import zipfile
-    path = RAW_DIR / "french" / FRENCH_URL.rsplit("/", 1)[-1]
-    if not path.exists():
-        import requests
-        r = requests.get(FRENCH_URL, timeout=60, headers={"User-Agent": "Mozilla/5.0 (research script)"})
-        r.raise_for_status()
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(r.content)
-    with zipfile.ZipFile(path) as z:
-        text = z.read(z.namelist()[0]).decode("latin-1")
-    s = parse_french(text)
+    stopping before HOLDOUT_START unless final=True."""
+    s = parse_french(french_text(FRENCH_URL))
     return s if final else s[s.index < pd.Period(HOLDOUT_START, "M")]
+
+
+def parse_french_daily(text: str) -> pd.DataFrame:
+    """The first daily table of a Kenneth French file, one column per series, in decimals (the
+    file is in percent, and -99.99 means missing)."""
+    rows = [[v.strip() for v in line.split(",")] for line in text.splitlines()]
+    is_day = [row[0].isdigit() and len(row[0]) == 8 for row in rows]
+    first = is_day.index(True)                        # the line above it holds the column names
+    end = next((i for i in range(first, len(rows)) if not is_day[i]), len(rows))
+    table = pd.DataFrame(rows[first:end], columns=["day"] + rows[first - 1][1:]).set_index("day").astype(float)
+    table.index = pd.to_datetime(table.index, format="%Y%m%d")
+    return table.where(table > -99.99) / 100
+
+
+def daily_cash(days: pd.DatetimeIndex) -> pd.Series:
+    """What cash paid on each of the given days: the Treasury bill rate (RF) in Kenneth French's
+    daily factors, which the file rounds to 0.01% a day. The file ends a month or two before
+    today; later days get its last value. A missing day before that is an error."""
+    rate = parse_french_daily(french_text(CASH_URL))["RF"]
+    cash = rate.reindex(days).where(days <= rate.index[-1], rate.iloc[-1])
+    if cash.isna().any():
+        raise ValueError(f"no cash rate for {cash.index[cash.isna()][0].date()}")
+    return cash
 
 
 def load_panel(final: bool = False) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:

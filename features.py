@@ -68,13 +68,15 @@ def scaled_ranks(values: pd.Series) -> pd.Series:
 class Features:
     """features(d): the eligible stocks of decision day d, one column per input, ranked and scaled.
 
-    Built once for all decision days; calling it for a day is then a lookup.
+    Built once for all decision days. Each day's table is kept the first time it is asked for,
+    because the walk-forward test needs the same months again at every retraining.
     """
 
     def __init__(self, prices: pd.DataFrame, dollar_volume: pd.DataFrame, market: pd.Series,
                  allowed: pd.DataFrame):
         self.allowed = allowed.astype(bool)
         self.raw = raw_inputs(prices, dollar_volume, market, allowed.index)
+        self.ranked = {}                    # day -> its finished table
 
     def raw_table(self, d) -> pd.DataFrame:
         """The raw (unranked) inputs of day d's eligible stocks."""
@@ -82,4 +84,6 @@ class Features:
         return pd.DataFrame({k: v.loc[d, stocks] for k, v in self.raw.items()})[INPUTS]
 
     def __call__(self, d) -> pd.DataFrame:
-        return self.raw_table(d).apply(scaled_ranks)
+        if d not in self.ranked:
+            self.ranked[d] = self.raw_table(d).apply(scaled_ranks)
+        return self.ranked[d].copy()

@@ -49,14 +49,16 @@ def fifth_weights(predictions: pd.DataFrame, allowed: pd.DataFrame, index: pd.Da
 
 def model_report(predictions: pd.DataFrame, labels: pd.DataFrame, prices: pd.DataFrame,
                  allowed: pd.DataFrame, others: pd.DataFrame, last_day: dict | None = None,
-                 bankrupt=(), end=None, top_n: int = C.TOP_N, resamples: int = I.RESAMPLES) -> dict:
+                 bankrupt=(), end=None, top_n: int = C.TOP_N, resamples: int = I.RESAMPLES,
+                 cash: pd.Series | None = None) -> dict:
     """The plan's report for one model.
 
     predictions: one row per test decision (walk_forward's output). labels: next month's
     results for the rank correlation. others: daily returns after costs of the strategies to
     compare with (columns such as equal weight and momentum), covering the same days.
     Returns run from the first day the first decision earns (its row + DELAY) to end, by
-    default the last price; every portfolio goes through the step 3 backtest.
+    default the last price; every portfolio goes through the step 3 backtest. With cash, the
+    Sharpe ratios use the returns minus cash (baseline.perf_stats).
     """
     end = pd.Timestamp(end) if end is not None else prices.index[-1]
     prices = prices.loc[:end]
@@ -77,25 +79,25 @@ def model_report(predictions: pd.DataFrame, labels: pd.DataFrame, prices: pd.Dat
 
     W = WF.top_weights(predictions, allowed, index, top_n)
     bt, contribution = run(W, 0.0)
-    costs = {"no costs": B.perf_stats(bt["gross"], bt["turnover"])}
-    daily = {}
-    for c in COSTS_BPS:
-        bt = run(W, c)[0]
-        costs[f"{c} bps"] = B.perf_stats(bt["net"], bt["turnover"])
-        daily[c] = bt["net"]
+    costs = {"no costs": B.perf_stats(bt["gross"], bt["turnover"], cash)}
+    at_cost = {c: run(W, c)[0] for c in COSTS_BPS}
+    for c, bt in at_cost.items():
+        costs[f"{c} bps"] = B.perf_stats(bt["net"], bt["turnover"], cash)
 
     best = contribution.idxmax()                    # rebuilt without it, with no retraining
     W_without = WF.top_weights(predictions.drop(columns=best), allowed, index, top_n)
     bt = run(W_without, C.COST_BPS_PER_SIDE)[0]
-    without = B.perf_stats(bt["net"], bt["turnover"])
+    without = B.perf_stats(bt["net"], bt["turnover"], cash)
 
-    model = daily[C.COST_BPS_PER_SIDE]
+    main = at_cost[C.COST_BPS_PER_SIDE]
+    model = main["net"]
     rows = [{"strategy": "model", "versus": v,
-             **I.compare(model, others[v].reindex(model.index), resamples=resamples)} for v in others.columns]
+             **I.compare(model, others[v].reindex(model.index), resamples=resamples, cash=cash)}
+            for v in others.columns]
     ranges = pd.DataFrame(rows, columns=I.COLUMNS)
     return {"ic": ic, "fifths": pd.Series(fifths), "costs": pd.DataFrame(costs).T,
             "best_stock": best, "best_contribution": float(contribution[best]),
-            "without_best": pd.Series(without), "ranges": ranges, "daily": model}
+            "without_best": pd.Series(without), "ranges": ranges, "daily": model, "backtest": main}
 
 
 def verdict(ranges: pd.DataFrame) -> str:

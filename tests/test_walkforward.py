@@ -189,8 +189,10 @@ def test_momentum_through_the_walk_forward_test_matches_the_backtest(monkeypatch
 
 # Running a model as an experiment (step 6)
 
-def test_a_model_runs_through_2013_to_2023_and_is_saved(member_history, capsys):
+def test_a_model_runs_through_2013_to_2023_and_is_saved(member_history, monkeypatch, capsys):
     import json
+    import data as D
+    monkeypatch.setattr(D, "daily_cash", lambda days: pd.Series(0.05, index=days))    # 5% a day: nothing beats it
     WF.main(["--model", "ridge", "--save", "ridge test", "--note", "made-up prices"])
     out = capsys.readouterr().out
     period = next(line for line in out.splitlines() if line.startswith("Period:"))
@@ -203,12 +205,17 @@ def test_a_model_runs_through_2013_to_2023_and_is_saved(member_history, capsys):
     assert snap["model"] == "Ridge" and snap["model_settings"] == {"penalty": 1.0, "intercept": False}
     assert snap["retrain_days"][0] == "2012-12-31" and snap["retrain_days"][-1] == "2022-12-30"
     assert len(snap["retrain_days"]) == 11 and len(snap["ridge_weights"]) == 11
-    strategies = pd.read_csv(folder / "stats.csv")["strategy"].tolist()
+    stats = pd.read_csv(folder / "stats.csv")
+    assert snap["sharpe"] == D.CASH_NOTE and (stats["sharpe"] < 0).all()  # every Sharpe subtracts cash
+    strategies = stats["strategy"].tolist()
     assert strategies[:4] == ["Ridge (no costs)", "Ridge (10 bps)", "Ridge (20 bps)", "Ridge (40 bps)"]
     assert "Equal weight (with costs)" in strategies and "Momentum (with costs)" in strategies
     comparison = pd.read_csv(folder / "comparison.csv")
     assert comparison["versus"].tolist() == ["Equal weight (with costs)", "Momentum (with costs)"]
     assert (comparison["strategy"] == "Ridge (20 bps)").all()
+    sharpe = stats.set_index("strategy")["sharpe"]
+    gap = sharpe["Ridge (20 bps)"] - sharpe[comparison["versus"]].to_numpy()
+    assert np.allclose(comparison["sharpe_diff"], gap, atol=0.011)       # the ranges subtract cash too
     assert "exp_001_ridge_test" in (member_history / "results" / "runs.csv").read_text(encoding="utf-8")
 
 

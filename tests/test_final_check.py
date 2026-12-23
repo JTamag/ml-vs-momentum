@@ -1,5 +1,4 @@
 """Tests for the final check (step 7), on made-up member prices that run to mid-2024."""
-import functools
 import json
 import re
 from pathlib import Path
@@ -8,17 +7,6 @@ import pandas as pd
 import pytest
 
 import final_check as FC
-
-
-@pytest.fixture
-def final_setup(member_history, monkeypatch):
-    import experiment as E
-    import model as M
-    monkeypatch.setattr(FC, "OUT", member_history / "results" / "final_check")
-    monkeypatch.setattr(FC, "REHEARSAL_OUT", member_history / "results" / "final_check_rehearsal")
-    monkeypatch.setattr(E, "_git", lambda *args: "" if args[0] == "status" else "abc1234")   # a clean tree
-    monkeypatch.setattr(M, "fit_lgb", functools.partial(M.fit_lgb, rounds=5))                 # quick
-    return member_history
 
 
 def test_the_last_full_month_ends_before_this_month():
@@ -66,8 +54,8 @@ def test_the_rehearsal_treats_2022_and_2023_as_final_and_can_run_again(final_set
     assert not (final_setup / "results" / "final_check").exists()
 
 
-def test_only_the_final_check_reads_prices_from_2024_on():
+def test_only_the_final_check_and_its_replay_read_prices_from_2024_on():
     root = Path(__file__).resolve().parent.parent
     call = re.compile(r"(load_panel|benchmark_prices|french_momentum|get_prices)\([^)]*final\s*=\s*(True|final)")
     readers = [p.name for p in root.glob("*.py") if call.search(p.read_text(encoding="utf-8"))]
-    assert readers == ["final_check.py"]
+    assert sorted(readers) == ["final_check.py", "replay.py"]

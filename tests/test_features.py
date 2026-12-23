@@ -85,3 +85,16 @@ def test_features_cover_only_the_stocks_that_could_be_picked():
     assert list(table.index) == ["B", "C", "D"] and list(table.columns) == F.INPUTS
     assert table.abs().max().max() <= 0.5
     assert table.loc["D", "ret_12m"] == 0.0                            # no 252-day history: the middle
+
+
+def test_each_days_table_is_worked_out_once_and_cannot_be_changed_from_outside(monkeypatch):
+    rng = np.random.default_rng(4)
+    prices = pd.DataFrame(100 * np.cumprod(1 + rng.normal(0, 0.02, (len(DAYS), 4)), axis=0),
+                          index=DAYS, columns=list("ABCD"))
+    allowed = pd.DataFrame(True, index=[LAST], columns=prices.columns)
+    feats = F.Features(prices, prices * 1e4, prices.mean(axis=1), allowed)
+    first = feats(LAST)
+    expected = first.copy()
+    first.loc["A"] = 99.0                                              # only the caller's copy changes
+    monkeypatch.setattr(feats, "raw_table", None)                      # working it out again would fail
+    pd.testing.assert_frame_equal(feats(LAST), expected)

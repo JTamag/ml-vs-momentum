@@ -64,3 +64,20 @@ def test_the_comparison_table_has_the_plans_columns():
                                    "cagr_diff", "cagr_low", "cagr_high", "block_days", "resamples", "seed"]
     assert table["versus"].tolist() == ["EW", "SPY"]
     assert (table[["block_days", "resamples", "seed"]].iloc[0] == [21, 100, 0]).all()
+
+
+def test_cash_is_subtracted_in_the_sharpe_ratios_and_nowhere_else():
+    a, b = daily(13), daily(14)
+    cash = pd.Series(np.linspace(0, 0.0002, len(a)), index=a.index)
+    out, plain, by_hand = (I.compare(a, b, resamples=200, cash=cash), I.compare(a, b, resamples=200),
+                           I.compare(a - cash, b - cash, resamples=200))
+    for part in ("diff", "low", "high"):
+        assert out[f"sharpe_{part}"] == pytest.approx(by_hand[f"sharpe_{part}"])
+        assert out[f"sharpe_{part}"] != plain[f"sharpe_{part}"]
+        assert out[f"cagr_{part}"] == plain[f"cagr_{part}"]
+
+
+def test_a_day_without_a_cash_rate_is_an_error():
+    r = daily(15)
+    with pytest.raises(ValueError, match="no cash rate for 1 of the 600 days"):
+        I.over_cash(r, pd.Series(0.0001, index=r.index[1:]))

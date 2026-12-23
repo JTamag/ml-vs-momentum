@@ -85,3 +85,15 @@ def test_the_verdict_follows_the_plans_rule():
     assert R.verdict(ranges([0.01, -0.02])).startswith("better than Equal weight only")
     assert R.verdict(ranges([-0.01, -0.02])).startswith("no evidence that the model helps")
     assert R.verdict(ranges([0.0, 0.3])).startswith("better than Momentum only")      # touching zero is not above it
+
+
+def test_cash_changes_only_the_sharpe_ratios_of_the_report():
+    prices = made_up(seed=3)
+    allowed, labels, perfect, others = setup(prices)
+    plain, out = (R.model_report(perfect, labels, prices, allowed, others, top_n=10, resamples=200, cash=cash)
+                  for cash in (None, pd.Series(0.0002, index=prices.index)))
+    assert (out["costs"].pop("Sharpe") < plain["costs"].pop("Sharpe")).all()
+    pd.testing.assert_frame_equal(out["costs"], plain["costs"])
+    assert out["without_best"]["Sharpe"] < plain["without_best"]["Sharpe"]
+    assert (out["ranges"]["sharpe_diff"] != plain["ranges"]["sharpe_diff"]).all()
+    assert out["ranges"]["cagr_diff"].equals(plain["ranges"]["cagr_diff"])

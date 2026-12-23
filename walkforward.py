@@ -194,6 +194,7 @@ def run_model(name: str, save: str | None = None, note: str = "") -> dict:
     adj, members, last_day, bankrupt = B.load_members()
     _, dollar_volume, _ = D.load_panel()
     spy, rsp = D.benchmark_prices(C.BENCHMARK), D.benchmark_prices("RSP")
+    cash = D.daily_cash(adj.index)
     decisions = decision_days(adj.index)
     allowed = eligible(adj, members, decisions)
     labels = rank_scale(forward_returns(adj, decisions, last_day=last_day, bankrupt=bankrupt), allowed)
@@ -205,10 +206,10 @@ def run_model(name: str, save: str | None = None, note: str = "") -> dict:
 
     preds = walk_forward(fit_and_keep, predict, F.Features(adj, dollar_volume, spy, allowed),
                          labels, decisions, adj.index)
-    daily, table = B.run(adj, members, spy, rsp, last_day, bankrupt, first_decision=FIRST_TEST)
+    daily, table = B.run(adj, members, spy, rsp, last_day, bankrupt, first_decision=FIRST_TEST, cash=cash)
     others = daily[["Equal weight (with costs)", B.MOMENTUM]]
     out = R.model_report(preds, labels, adj, allowed, others, last_day, bankrupt,
-                         top_n=C.TOP_N, resamples=I.RESAMPLES)
+                         top_n=C.TOP_N, resamples=I.RESAMPLES, cash=cash)
     retrained = [d.date().isoformat() for d in retrain_days(decisions)]
     main_row = f"{label} ({C.COST_BPS_PER_SIDE} bps)"
 
@@ -240,6 +241,7 @@ def run_model(name: str, save: str | None = None, note: str = "") -> dict:
         f"Period: {out['daily'].index[0].date()} to {out['daily'].index[-1].date()}",
         f"Universe: S&P 500 members of each day, including companies that left | Top {C.TOP_N} | "
         f"cost {C.COST_BPS_PER_SIDE} bps per side (also 10 and 40)",
+        f"Sharpe: {D.CASH_NOTE}",
         "",
         f"Monthly rank correlation ({int(ic['months'])} months): average {ic['average']:+.3f}, "
         f"above zero in {ic['months_positive']:.0%} of months, t-statistic {ic['t_stat']:.2f}",
@@ -277,7 +279,8 @@ def run_model(name: str, save: str | None = None, note: str = "") -> dict:
         save_run(name=save, table=stats, fig=fig, console_text=report, note=note,
                  period=(out["daily"].index[0], out["daily"].index[-1]),
                  data_dates=(adj.index[0], adj.index[-1]), comparison=ranges,
-                 extra={"model": label, "model_settings": settings, "inputs": list(F.INPUTS),
+                 extra={"sharpe": D.CASH_NOTE,
+                        "model": label, "model_settings": settings, "inputs": list(F.INPUTS),
                         "first_decision": FIRST_TEST, "retrain_days": retrained,
                         "rank_correlation": {k: round(float(v), 4) for k, v in ic.items()},
                         "fifths_before_costs": {k: round(float(v), 4) for k, v in f.items()},

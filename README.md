@@ -131,13 +131,17 @@ python walkforward.py --model ridge --save ridge    # experiment 4
 python walkforward.py --model lightgbm --save lightgbm   # experiment 5
 python final_check.py --rehearsal                   # the final check's code on 2022-2023
 python final_check.py                               # once; refuses if results/final_check/ exists
+python replay.py                                    # keeps the daily results of those four runs
+python charts.py                                    # draws docs/ten_thousand.png from them
 ```
 
 Each saved run writes `results/exp_NNN_<name>/`: the printed report, the statistics, the
 ranges, an equity chart and a snapshot of every setting, with the git commit and a fingerprint
 of the price files. Free sources revise their prices from time to time, so a new download may
 differ slightly from ours; compare its fingerprint with the one in each snapshot. The price
-files themselves are not in this repo, because Tiingo's free data may not be shared.
+files themselves are not in this repo, because Tiingo's free data may not be shared. `replay.py`
+runs only on our price files: it rebuilds those four runs, checks that every line of their saved
+tables comes out the same, and then keeps their daily results in `results/replay/`.
 
 `python walkforward.py` with no options checks that momentum run through the walk-forward
 code gives exactly the backtest's returns. `python explore.py` plots the 40-stock data.
@@ -149,8 +153,8 @@ code gives exactly the backtest's returns. `python explore.py` plots the 40-stoc
 
 The tests run on made-up prices, with no download. They cover the signals, the execution
 delay, costs, drifting weights, companies that leave, the ranges, the inputs, the walk-forward
-gap and leak tests, both models, the report, and the final check's one-run rule. GitHub
-Actions runs them on every push.
+gap and leak tests, both models, the report, the final check's one-run rule, and the replay.
+GitHub Actions runs them on every push.
 
 ## Files
 - `config.py`       all settings (universe, parameters, costs, the holdout start)
@@ -166,8 +170,11 @@ Actions runs them on every push.
 - `report.py`       a model's report: rank correlation, fifths, costs, without the best stock, 90% ranges, verdict
 - `walkforward.py`  retrain each December on earlier months only; runs a model with its
                     report (`--model`), or checks that momentum through it matches the backtest
-- `final_check.py`  every strategy once on January 2024 onwards (`--rehearsal` first);
-                    the only script that reads prices from 2024 on, and it refuses a second run
+- `final_check.py`  every strategy once on January 2024 onwards (`--rehearsal` first); it
+                    refuses a second run, and only it and its replay read prices from 2024 on
+- `replay.py`       rebuilds experiments 3 to 5 and the final check exactly, to keep their daily
+                    results, picks and scores, and the same tables with cash subtracted
+- `charts.py`       draws the pictures from the saved results, all in one style (no prices needed)
 - `experiment.py`   experiment tracking and snapshot saving
 - `log.md`          every idea tried, its result and whether it was kept
 - `results/`        saved runs, `runs.csv` and the final check

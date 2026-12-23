@@ -1,4 +1,6 @@
 """Shared test fixtures."""
+import functools
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -27,6 +29,7 @@ def member_history(tmp_path, monkeypatch):
                              "end_date": "", "source": "yahoo", "source_symbol": t, "note": ""} for t in tickers])
     symbols[U.COLUMNS].to_csv(tmp_path / "symbols.csv", index=False)
     monkeypatch.setattr(U, "SYMBOLS_FILE", tmp_path / "symbols.csv")
+    monkeypatch.setattr(D, "daily_cash", lambda days: pd.Series(0.0001, index=days))   # no download in tests
     monkeypatch.setattr(C, "TOP_N", 5)
     monkeypatch.setattr(I, "RESAMPLES", 100)
     monkeypatch.setattr(C, "ROOT", tmp_path)                             # results are saved here
@@ -34,3 +37,16 @@ def member_history(tmp_path, monkeypatch):
     monkeypatch.setattr(E, "RUNS_LOG", tmp_path / "results" / "runs.csv")
     monkeypatch.setattr(E, "_data_fingerprint", lambda: "made-up")
     return tmp_path
+
+
+@pytest.fixture
+def final_setup(member_history, monkeypatch):
+    """The made-up history with a clean git tree and quick LightGBM fits, for the final check."""
+    import experiment as E
+    import final_check as FC
+    import model as M
+    monkeypatch.setattr(FC, "OUT", member_history / "results" / "final_check")
+    monkeypatch.setattr(FC, "REHEARSAL_OUT", member_history / "results" / "final_check_rehearsal")
+    monkeypatch.setattr(E, "_git", lambda *args: "" if args[0] == "status" else "abc1234")   # a clean tree
+    monkeypatch.setattr(M, "fit_lgb", functools.partial(M.fit_lgb, rounds=5))                 # quick
+    return member_history

@@ -118,6 +118,16 @@ def test_perf_stats_sharpe_matches_definition():
     assert B.perf_stats(daily)["Sharpe"] == pytest.approx(expected)
 
 
+def test_perf_stats_subtracts_cash_in_the_sharpe_ratio_only():
+    daily = pd.Series([0.01, -0.005, 0.002, 0.004] * 63)
+    cash = pd.Series([0.0001, 0.0002] * 126)
+    plain, out = B.perf_stats(daily), B.perf_stats(daily, cash=cash)
+    over = daily - cash
+    assert out.pop("Sharpe") == pytest.approx(over.mean() / over.std() * np.sqrt(252))
+    plain.pop("Sharpe")
+    assert out == plain
+
+
 def test_perf_stats_sharpe_is_nan_for_a_strategy_in_cash():
     stats = B.perf_stats(pd.Series([0.0] * 252))
     assert stats["CAGR"] == pytest.approx(0.0)
@@ -154,6 +164,24 @@ def test_run_end_to_end_on_synthetic_prices(monkeypatch):
     assert table.loc["Momentum (with costs)", "Turnover/yr"] > 0
     assert table.loc["Buy & hold SPY", "Turnover/yr"] == pytest.approx(1 / (len(daily) / 252))   # bought once
     assert table.loc["Buy & hold RSP", "Turnover/yr"] == pytest.approx(1 / (len(daily) / 252))
+
+
+def test_a_saved_run_subtracts_cash_and_says_so(member_history, monkeypatch):
+    import json
+    import data as D
+    months = pd.period_range("2013-01", "2023-12", freq="M")
+    monkeypatch.setattr(D, "french_momentum", lambda: pd.Series(np.arange(len(months)) / 1e4, index=months))
+    monkeypatch.setattr(D, "daily_cash", lambda days: pd.Series(0.05, index=days))     # 5% a day: nothing beats it
+    monkeypatch.setattr(B.C, "FIG_DIR", member_history / "figures")
+    monkeypatch.setattr(B.plt, "show", lambda: B.plt.close("all"))
+    B.main(["--save", "with cash"])
+    folder = member_history / "results" / "exp_001_with_cash"
+    sharpe = pd.read_csv(folder / "stats.csv").set_index("strategy")["sharpe"]
+    ranges = pd.read_csv(folder / "comparison.csv")
+    gap = sharpe[ranges["strategy"]].to_numpy() - sharpe[ranges["versus"]].to_numpy()
+    assert (sharpe < 0).all() and np.allclose(ranges["sharpe_diff"], gap, atol=0.011)    # both tables agree
+    snapshot = json.loads((folder / "config_snapshot.json").read_text(encoding="utf-8"))
+    assert snapshot["sharpe"] == D.CASH_NOTE
 
 
 def test_nothing_is_decided_before_the_first_decision(monkeypatch):
