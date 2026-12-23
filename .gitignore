@@ -10,6 +10,8 @@ __pycache__/
 
 # data and models (regenerate, don't commit)
 data/
+# counts that partly depend on Tiingo's data: not published until Tiingo agrees
+results/coverage/
 *.pkl
 *.joblib
 

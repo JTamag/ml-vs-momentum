@@ -78,9 +78,26 @@ When an experiment is saved:
 2. Appends a tracking row to `results/runs.csv`.
 3. Prints a markdown row to copy-paste into `log.md`.
 
+### 4. Download S&P 500 member prices
+Needs free API keys for Tiingo and Nasdaq Data Link in a `.env` file next to `config.py`
+(`TIINGO_API_KEY=...` and `NASDAQ_DATA_LINK_API_KEY=...`). The download resumes where it
+stopped and waits out Tiingo's hourly limit, so a first run takes several hours:
+```powershell
+python data.py        # one price file per company in data/prices/
+python coverage.py    # missing member-days by year, and which companies are missing
+```
+Where our prices and WIKI disagree by more than 10 points on a day (often a spin-off a
+source did not adjust for), a third source decides; three different answers are left for a
+decision by hand. `coverage.py` also lists any two companies holding the same price
+history, a sign that one was given the other's prices. Prices stay in `data/`, which git
+ignores, because Tiingo's data may not be shared.
+
 ## Files
 - `config.py`       all settings (universe, parameters, costs)
-- `data.py`         download + cache
+- `data.py`         40-stock prices, and S&P 500 member prices by company (Yahoo, Tiingo, WIKI)
+- `universe.py`     who was in the S&P 500 on each date, with one id per company across renames
+- `coverage.py`     how many member-days have no price, by year
+- `reference/`      membership files from [fja05680/sp500](https://github.com/fja05680/sp500) (MIT) and `symbols.csv`
 - `explore.py`      distribution, volatility, autocorrelation
 - `baseline.py`     monthly top-N momentum, trend filter, cost-aware backtest
 - `experiment.py`   automatic experiment tracking and snapshot saving

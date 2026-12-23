@@ -3,3 +3,5 @@ numpy
 matplotlib>=3.8
 scipy
 yfinance
+requests
+python-dotenv
