@@ -6,18 +6,22 @@
 |---|------|--------------|---------------------------|-------|-------|
 | 1 | 2026-10-22 | Baseline: top 10 by 6m-1m momentum, monthly, 20 bps/side, 40 large caps, 2010-2026 | Mom net: CAGR 20.1%, Sharpe 1.03, MaxDD -30.2%. Trend-filter variant: 13.0%, 0.84, -30.4%. SPY: 14.9%, 0.91, -33.7% | Baseline kept; trend filter rejected | Survivorship-biased universe. Turnover 6.8x/yr |
 | 2 | 2026-10-22 | Added equal-weight universe benchmark (no strategy change) | EW universe: CAGR 18.1%, Sharpe 1.10, MaxDD -31.5% | Kept as benchmark | Most of the gap vs SPY is the stock list. Momentum Sharpe not better than EW. EW line assumes zero costs |
+| 3 | 2026-12-23 | Universe is now each day's S&P 500 members, including companies that left; top 50 by 6m-1m momentum, monthly, 2-day delay, 20 bps/side, 2013-2023 | Mom net: CAGR 11.1%, Sharpe 0.63, MaxDD -34.1%. EW: 12.2%, 0.73, -39.7%. SPY: 13.4%, 0.82, -33.7%. RSP: 12.0%, 0.72, -39.0% | Kept as the bar | Momentum minus EW: Sharpe -0.10 [90%: -0.39, +0.16], yearly return -1.1% [-6.6%, +4.3%]; every range includes zero. Costs take 2.2 points a year (turnover 9.9x/yr). French correlation 0.85. 49 of 890 companies have no prices |
 
-Strategy versions tried: 2 (momentum, momentum with trend filter)
+Strategy versions tried: 3 (momentum top 10, momentum with trend filter, momentum top 50 on the index members)
 
 ## Decisions and rejected ideas
  
 - **Trend filter (200d SPY average, month-end check): rejected.** Gave up about 7 points of CAGR and did not reduce max drawdown (-30.4% vs -30.2%). The 2020 crash was too fast for a month-end rule and the filter sat in cash through the rebounds. Do not re-tune it on this data. If it is revisited, log each variant as a new configuration and update the counter above.
 ## Bar the ML model must beat (net of costs, out of sample)
  
-1. Equal-weight universe (CAGR 18.1%, Sharpe 1.10)
-2. Plain momentum baseline (CAGR 20.1%, Sharpe 1.03)
-3. Buy & hold SPY (CAGR 14.9%, Sharpe 0.91)
-Beating SPY alone is not evidence of anything, because the universe is hindsight-picked.
+From experiment 3, 2013-2023, on each day's S&P 500 members:
+
+1. Equal weight (CAGR 12.2%, Sharpe 0.73)
+2. Momentum, top 50 (CAGR 11.1%, Sharpe 0.63)
+3. Buy & hold SPY (CAGR 13.4%, Sharpe 0.82)
+
+Experiments 1 and 2 used 40 hindsight-picked stocks, so their numbers are kept only as history. The model counts as better only if its Sharpe after costs beats both equal weight and momentum, with both 90% ranges fully above zero.
  
 ## Holdout
  

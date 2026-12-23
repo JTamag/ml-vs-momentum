@@ -1,0 +1,4 @@
+strategy,versus,sharpe_diff,sharpe_low,sharpe_high,cagr_diff,cagr_low,cagr_high,block_days,resamples,seed
+Momentum (with costs),Equal weight (with costs),-0.1009,-0.3947,0.1566,-0.0114,-0.0656,0.0428,21,10000,0
+Momentum (with costs),Buy & hold SPY,-0.1960,-0.4856,0.0654,-0.0229,-0.0757,0.0327,21,10000,0
+Momentum (with costs),Buy & hold RSP,-0.0960,-0.3872,0.1594,-0.0089,-0.0624,0.0446,21,10000,0
