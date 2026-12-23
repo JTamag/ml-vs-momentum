@@ -119,8 +119,30 @@ END_AT_EXIT = {
 # adjust for: Danaher's +61% on the day Fortive was spun off, for example.
 DISPUTE_GAP = 0.10
 THIRD_AGREES = 0.01
-# Days where all three sources disagreed, decided by hand: (company_id, date) -> return, or "keep"
-DAY_DECISIONS: dict[tuple[str, str], float | str] = {}
+# Days the three sources could not settle, decided by hand from each source's adjusted and
+# unadjusted prices: (company_id, date) -> "keep" (our return), a (source, symbol) whose return
+# that day is used, or a return. Sources are named rather than copied, so that no Tiingo
+# figure is published in the repo.
+DAY_DECISIONS: dict[tuple[str, str], str | tuple[str, str] | float] = {
+    # Lamb Weston spin-off: Yahoo and Tiingo both adjust it; WIKI's -28% is the unadjusted price
+    ("CAG-202606", "2016-11-10"): "keep",
+    # merger with a share consolidation: WIKI's +210% is the unadjusted price
+    ("EVHC-201810", "2016-12-02"): "keep",
+    # Motorola Mobility spin-off and 1-for-7 reverse split: Yahoo and Tiingo adjust both, WIKI only the split
+    ("MSI", "2011-01-04"): "keep",
+    # Varex spin-off: WIKI's -12.5% is the unadjusted price
+    ("VAR-202104", "2017-01-30"): "keep",
+    # Tiingo adjusts the special dividend twice: here, and on its real ex-date, 19 December (both sources)
+    ("TSS-201909", "2007-12-13"): ("wiki", "TSS"),
+    # Conduent spin-off, 1 share for 5: the price fell 21% (WIKI, unadjusted); Tiingo adds Conduent
+    # back at its price before the split; Yahoo over-adjusts (its unadjusted prices do not match)
+    ("XRX-202103", "2017-01-03"): ("tiingo", "XRX"),
+    # News Corp split: from 19 June to 1 July Tiingo prices the shares as they traded after the
+    # split, so every day differs; WIKI's returns for the whole window (its total is the same)
+    **{("TFCFA-201903", d): ("wiki", "FOXA") for d in
+       ["2013-06-19", "2013-06-20", "2013-06-21", "2013-06-24", "2013-06-25",
+        "2013-06-26", "2013-06-27", "2013-06-28", "2013-07-01"]},
+}
 
 
 class LimitReached(Exception):
@@ -564,11 +586,22 @@ def settle_disputes(cid: str, frame: pd.DataFrame, rows: pd.DataFrame, wiki, fet
     """
     frame = frame.copy()
     changed, left = [], []
-    for day, ours, w in disputed_days(cid, frame, rows, wiki):
-        decided = DAY_DECISIONS.get((cid, str(day.date())))
+    r = frame["adj_close"].pct_change()
+    disputed = {day: (ours, w) for day, ours, w in disputed_days(cid, frame, rows, wiki)}
+    by_hand = {pd.Timestamp(d): v for (c, d), v in DAY_DECISIONS.items() if c == cid and pd.Timestamp(d) in r.index}
+    for day in sorted(set(disputed) | set(by_hand)):
+        ours, w = disputed.get(day, (float(r[day]), float("nan")))
+        decided = by_hand.get(day)
         if decided == "keep":
             continue
-        if decided is not None:
+        if isinstance(decided, tuple):     # a hand decision may also cover a day the check did not flag
+            src = wiki(decided[1]) if decided[0] == "wiki" else fetch(*decided, end)
+            named = src["adj_close"].pct_change().get(day) if len(src) else None
+            if named is None or pd.isna(named):
+                left.append([str(day.date()), round(ours, 4), None, None, f"no price from {decided[0]}:{decided[1]}"])
+                continue
+            new, by = float(named), f"decided by hand: {decided[0]}:{decided[1]}"
+        elif decided is not None:
             new, by = float(decided), "decided by hand"
         else:
             third, by = third_opinion(cid, frame, rows, day, fetch, end)
@@ -581,7 +614,7 @@ def settle_disputes(cid: str, frame: pd.DataFrame, rows: pd.DataFrame, wiki, fet
                              None if third is None else round(third, 4), by])
                 continue
         frame.loc[frame.index < day, "adj_close"] *= (1 + ours) / (1 + new)
-        changed.append([str(day.date()), round(ours, 4), round(w, 4), round(new, 4), by])
+        changed.append([str(day.date()), round(ours, 4), None if pd.isna(w) else round(w, 4), round(new, 4), by])
     return frame, changed, left
 
 

@@ -476,3 +476,16 @@ def test_late_big_moves_are_checked_against_tiingo(sandbox):
     progress = D.check_late_moves(0.3, wait=False, sources=fake, today=TODAY)
     verdicts = {row[0]: row[-1] for row in progress["late_moves_0.3"]["AAA"]}
     assert verdicts == {"2019-05-01": "agrees", "2019-09-03": "decide by hand"}
+
+
+def test_a_hand_decision_can_cover_a_day_the_check_did_not_flag(monkeypatch):
+    # TFCFA: Tiingo moved a spin-off adjustment to the wrong day, so two days need fixing
+    r = rows([("A", "2008-01-02", "")], cid="A")
+    right, wrong = missed_spin_off()
+    early = pd.Timestamp("2016-06-15")
+    wrong.loc[wrong.index < early, "adj_close"] *= 0.93         # a second, smaller error (7.5 points): not flagged
+    fake = FakeSources({("tiingo", "A"): right, ("wiki", "A"): right.loc[:"2018-03-27"]})
+    monkeypatch.setitem(D.DAY_DECISIONS, ("A", "2016-06-15"), ("wiki", "A"))   # a named source, not a copied figure
+    out, changed, _ = D.settle_disputes("A", wrong.assign(source="yahoo"), r, fake.wiki, fake.fetch, TODAY)
+    assert [c[0] for c in changed] == ["2016-06-15", "2016-07-05"] and changed[0][2] is None
+    assert np.allclose(out["adj_close"].pct_change().dropna(), right["adj_close"].pct_change().dropna())
