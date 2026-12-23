@@ -1,0 +1,25 @@
+Model: LightGBM, retrained each December from 2012-12-31 to 2022-12-30 on earlier months only
+Period: 2013-01-03 to 2023-12-29
+Universe: S&P 500 members of each day, including companies that left | Top 50 | cost 20 bps per side (also 10 and 40)
+
+Monthly rank correlation (131 months): average +0.010, above zero in 50% of months, t-statistic 0.97
+Yearly return by fifth of the ranking, before costs: fifth 1 (lowest) +12.0% | fifth 2 +13.1% | fifth 3 +12.7% | fifth 4 +13.2% | fifth 5 (highest) +10.6%
+
+                                 CAGR    Vol Sharpe   MaxDD Turnover/yr
+LightGBM (no costs)              9.6%  21.2%   0.54  -43.3%       18.1x
+LightGBM (10 bps)                7.6%  21.2%   0.45  -43.4%       18.1x
+LightGBM (20 bps)                5.7%  21.2%   0.37  -43.5%       18.1x
+LightGBM (40 bps)                1.9%  21.2%   0.20  -43.7%       18.1x
+LightGBM without NVDA (20 bps)   5.5%  21.1%   0.36  -43.5%       18.1x
+Momentum (with costs)           11.1%  20.0%   0.63  -34.1%        9.9x
+Equal weight (with costs)       12.2%  18.1%   0.73  -39.7%        0.8x
+Buy & hold SPY                  13.4%  17.0%   0.82  -33.7%        0.1x
+Buy & hold RSP                  12.0%  17.9%   0.72  -39.0%        0.1x
+
+The stock that added the most: NVDA (+2.5% summed)
+LightGBM (20 bps) minus each, with 90% ranges (10,000 resamples of 21-day blocks, seed 0):
+  vs Equal weight (with costs): Sharpe -0.36 [-0.55, -0.20], yearly return -6.5% [-10.0%, -2.9%]
+  vs Momentum (with costs): Sharpe -0.26 [-0.59, +0.08], yearly return -5.4% [-12.9%, +2.3%]
+The plan's verdict: no evidence that the model helps: no 90% range of the Sharpe difference is fully above zero
+
+Settings chosen each December (leaves, rows per leaf): 2012 7/200, 2013 7/200, 2014 7/200, 2015 31/200, 2016 31/200, 2017 31/1000, 2018 31/1000, 2019 15/1000, 2020 7/200, 2021 31/1000, 2022 31/1000
