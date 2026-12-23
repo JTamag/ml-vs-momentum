@@ -35,3 +35,10 @@ def test_two_members_with_one_price_history_are_found():
     out = V.same_histories(adj, members)
     assert out[["company_a", "company_b"]].values.tolist() == [["OLD", "NEW"]]
     assert out["same_share"].iloc[0] == 1.0
+
+
+def test_the_coverage_chart_is_saved(tmp_path):
+    by_year = pd.DataFrame({"missing_share": [0.08, 0.01, 0.001], "limit": [0.10, 0.02, float("nan")]},
+                           index=pd.Index([2008, 2013, 2024], name="year"))
+    V.save_chart(by_year, tmp_path / "docs" / "chart.png")
+    assert (tmp_path / "docs" / "chart.png").stat().st_size > 10_000

@@ -1,144 +1,193 @@
 # Cross-sectional momentum: does ML beat a simple baseline after costs?
 
-Research question: on liquid large-cap stocks, does a machine-learning ranker add
-value over a simple momentum baseline and over buy-and-hold, after realistic costs
-and with leakage-free validation, and does it hold up in live paper trading?
+Research question: on S&P 500 stocks, does a machine-learning ranker add value over simple
+momentum and over holding every stock equally, after realistic costs and with leakage-free
+validation?
 
-## Findings so far
+## Answer: no evidence that it does
 
-Monthly top-10 momentum on 40 large caps, 2010–2026, 20 bps per side:
+Neither model beat equal weight or momentum after costs. Both did worse than simply holding
+every member equally, in the 2013-2023 walk-forward test and again in a final check on
+2024-2026 that was run once. The rule was fixed before any result: a model counts as better
+only if its Sharpe ratio after costs beats both equal weight and momentum, with both 90%
+ranges fully above zero.
 
-| Strategy | CAGR | Sharpe | Max drawdown |
-|---|---:|---:|---:|
-| Momentum (net of costs) | 20.1% | 1.03 | -30.2% |
-| Momentum + 200-day trend filter (net) | 13.0% | 0.84 | -30.4% |
-| Equal-weight universe* | 18.1% | 1.10 | -31.5% |
-| Buy & hold SPY | 14.9% | 0.91 | -33.7% |
+**Walk-forward test, January 2013 to December 2023** (models retrained each December on
+earlier months only; top 50 stocks, monthly, 20 bps per side):
 
-\*No costs applied.
+| Strategy, after costs | CAGR | Sharpe | Max drawdown | Sharpe minus equal weight [90% range] | Sharpe minus momentum [90% range] |
+|---|---:|---:|---:|---|---|
+| Ridge | 8.1% | 0.46 | -46.8% | -0.27 [-0.45, -0.12] | -0.17 [-0.49, +0.16] |
+| LightGBM | 5.7% | 0.37 | -43.5% | -0.36 [-0.55, -0.20] | -0.26 [-0.59, +0.08] |
+| Momentum (6 months, skipping the last) | 11.1% | 0.63 | -34.1% | -0.10 [-0.39, +0.16] | |
+| Equal weight | 12.2% | 0.73 | -39.7% | | |
+| Buy & hold SPY | 13.4% | 0.82 | -33.7% | | |
+| Buy & hold RSP (equal-weight S&P 500 fund) | 12.0% | 0.72 | -39.0% | | |
 
-These figures run to October 2026 and were made before the test period was locked. A run today stops at the end of 2023.
+**Final check, 3 January 2024 to 30 November 2026**, run once with nothing changed
+(models retrained in December 2023, 2024 and 2025):
 
-- Momentum does not beat simply holding all 40 stocks equally on a risk-adjusted basis.
-- Most of the edge over SPY comes from the stock list: these are today's large caps, picked with hindsight.
-- The trend filter was rejected: it cost about 7 points of CAGR and did not reduce drawdown.
-- Next: an ML ranker has to beat equal-weight and plain momentum, net of costs, on data held out from 2024 onwards.
+| Strategy, after costs | CAGR | Sharpe | Max drawdown | Sharpe minus equal weight [90% range] | Sharpe minus momentum [90% range] |
+|---|---:|---:|---:|---|---|
+| Ridge | 8.0% | 0.49 | -20.5% | -0.46 [-0.97, -0.03] | -0.19 [-1.05, +0.62] |
+| LightGBM | 8.2% | 0.55 | -22.0% | -0.40 [-0.84, -0.01] | -0.14 [-0.98, +0.70] |
+| Momentum | 15.6% | 0.69 | -24.6% | -0.27 [-1.04, +0.48] | |
+| Equal weight | 13.3% | 0.95 | -17.7% | | |
+| Buy & hold SPY | 17.6% | 1.09 | -18.8% | | |
+| Buy & hold RSP | 13.4% | 0.96 | -17.8% | | |
 
-## Setup
-Needs Python 3.11 or newer (pandas 3).
+- **The models could not rank stocks.** Out of sample, the average monthly rank correlation
+  between a model's scores and next month's returns was +0.001 for ridge (t-statistic 0.05)
+  and +0.010 for LightGBM (t-statistic 0.97). On its own training months ridge scored +0.045:
+  most of what looked like skill was fitted noise.
+- **Their favourite stocks did not do best.** Split into fifths by score, the fifth ridge liked
+  least returned the most (+15.5% a year before costs) and LightGBM's top fifth returned the
+  least (+10.6%).
+- **Costs made it worse.** The models replaced most of their 50 stocks 15 to 18 times a year,
+  which cost 3 to 4 points a year at 20 bps. Before costs they still trailed equal weight.
+- **Relationships changed between eras.** Ridge learnt from 2008-2012 to avoid recent winners
+  and volatile stocks, and kept that tilt for years; the stocks it liked least did best.
+- **Momentum showed no edge either.** Against equal weight its range includes zero in both periods.
+- **The final check agrees with the walk-forward.** It is consistent with it, but not proof.
+- **How small a gain could these tests see?** About 0.24 of Sharpe over 2013-2023 and 0.46 over
+  2024-2026. A smaller real improvement would show up as "no evidence".
+
+![Walk-forward: ridge against equal weight, momentum and SPY](results/exp_004_ridge/equity.png)
+
+## How a hand-picked list flatters a strategy
+
+The first version of this project tested top-10 momentum on 40 of today's large caps, picked
+with hindsight, over 2010-2026: 20.1% a year with a Sharpe of 1.03, against 14.9% and 0.91
+for SPY. On the companies that were really in the S&P 500 each day, including the ones that
+later left, the same idea made 11.1% with a Sharpe of 0.63 over 2013-2023. The periods differ
+a little, but most of the gap is the list: stocks that are large today are the ones that went up.
+
+## The data
+
+The S&P 500 members of each day come from [fja05680/sp500](https://github.com/fja05680/sp500)
+(MIT), pinned to one commit. Prices are merged from three free sources: Yahoo Finance, Tiingo
+and Nasdaq's WIKI prices (which end in March 2018). 841 of the 890 companies that were members
+from 2008 to 2026 have prices; most of the 49 without are companies that left in 2008-2010.
+The share of member-days with no price stays within limits set in advance:
+
+![Missing member-days by year](docs/coverage_by_year.png)
+
+Checks on the data:
+- **Our equal-weight portfolio tracks the RSP fund:** monthly correlation 0.9994 over
+  2013-2023, 0.40 points a year apart before costs.
+- **Our momentum tracks Kenneth French's large-company momentum portfolio:** monthly
+  correlation 0.85, as expected for a portfolio built in a different way.
+- **WIKI against Yahoo:** 99.65% of daily returns agree within 0.1 points.
+- **Disputed days:** where two sources disagree by more than 10 points on a day (usually a
+  spin-off one of them did not adjust for), a third source decides. 17 days were changed, 6 by
+  that majority and 11 by hand, and 8 large moves after 2018 were checked by hand and kept.
+  Every hand decision is listed with its reason in `data.py`.
+
+## The method
+
+- **Inputs:** ten measures from price and volume, ranked among each day's members: returns
+  over 12, 6 and 3 months (skipping the last month), last month's return, volatility, beta
+  against SPY, the largest one-day gain, distance from the yearly high, trading value, and
+  recent against usual volume.
+- **Labels:** each stock's return over the next month, ranked the same way.
+- **Walk-forward:** each December the model is retrained on every month whose result was
+  already known. A month's result counts only from the close after the next decision, so no
+  model ever sees a result it would not have had. Tests check that later prices change no
+  earlier prediction, that shuffled results score near zero, and that a planted answer is found.
+- **Models:** ridge (a penalty of 1.0) and LightGBM (six combinations of leaves and leaf
+  sizes, chosen each year on the last 24 months of training data only, five seeds averaged).
+  Every setting was fixed before any test-year result.
+- **Backtest:** the top 50 equally weighted, decided at a month-end close and traded at the
+  next day's close. Weights drift between month-ends and costs are paid on the real trades. A company
+  bought out becomes cash at its last price in the index, and a bankruptcy whose prices stop
+  loses 100%.
+- **Ranges:** 10,000 resamples of 21-day blocks of daily returns, the same days for both
+  strategies, 5th to 95th percentile.
+- **Experiments tried:** six runs in total, all in `results/runs.csv` and `log.md`. They cover
+  five strategy versions (momentum on the 40 stocks, the same with a trend filter, momentum on
+  the index members, ridge and LightGBM) and the final check.
+
+## Reproduce it
+
+Needs Python 3.11 or newer and free API keys from [Tiingo](https://www.tiingo.com) and
+[Nasdaq Data Link](https://data.nasdaq.com). Run from this folder:
 
     python -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
     pip install -r requirements.txt
 
+Put the keys in a `.env` file next to `config.py`:
+
+    TIINGO_API_KEY=...
+    NASDAQ_DATA_LINK_API_KEY=...
+
+Then, in order:
+
+```powershell
+python data.py            # member prices into data/prices/; resumes, waits out Tiingo's limits (hours)
+python coverage.py        # missing member-days by year, the chart and the checks above
+python baseline.py --rsp-check                      # equal weight against the RSP fund
+python baseline.py --save sp500_members             # experiment 3: momentum, equal weight, SPY, RSP
+python walkforward.py --model ridge --save ridge    # experiment 4
+python walkforward.py --model lightgbm --save lightgbm   # experiment 5
+python final_check.py --rehearsal                   # the final check's code on 2022-2023
+python final_check.py                               # once; refuses if results/final_check/ exists
+```
+
+Each saved run writes `results/exp_NNN_<name>/`: the printed report, the statistics, the
+ranges, an equity chart and a snapshot of every setting, with the git commit and a fingerprint
+of the price files. Free sources revise their prices from time to time, so a new download may
+differ slightly from ours; compare its fingerprint with the one in each snapshot. The price
+files themselves are not in this repo, because Tiingo's free data may not be shared.
+
+`python walkforward.py` with no options checks that momentum run through the walk-forward
+code gives exactly the backtest's returns. `python explore.py` plots the 40-stock data.
+
 ## Tests
+
     pip install -r requirements-dev.txt
     pytest
 
-The tests run on synthetic prices (no download) and cover the momentum signal,
-month-end rebalancing, the execution delay that prevents look-ahead, trading
-costs, drifting weights, companies that leave the index, performance metrics and
-experiment tracking. GitHub Actions runs them on every push.
-
-## Run (from this folder)
-
-### 1. Explore data
-Look at distribution, rolling volatility, and autocorrelation (generates 3 plots):
-```powershell
-python explore.py
-```
-
-### 2. Run the baseline backtest (interactive check)
-Runs the monthly top-N momentum baseline, trend filter, and benchmarks without saving.
-It picks from the S&P 500 members of each day, so it needs the member prices from
-step 4 below. Weights drift between month-ends, costs are paid on the real trades, a
-company bought out becomes cash at its last price in the index, and a bankruptcy
-whose prices stop loses 100%:
-```powershell
-python baseline.py
-python baseline.py --rsp-check   # our equal-weight S&P 500 against the RSP fund, 2013-2023
-```
-
-### 3. Record an experiment
-Runs the backtest and automatically records the experiment into `results/exp_NNN_<name>/`:
-```powershell
-python baseline.py --save <name> --note "<what changed>"
-```
-Examples:
-```powershell
-# Save an experiment with notes:
-python baseline.py --save shorter_lookback --note "Testing 63d lookback"
-
-# Save an experiment without generating/saving the equity chart:
-python baseline.py --save test_costs --note "Changed cost bps" --no-chart
-```
-
-It needs the member prices from step 4 below. The first run also downloads Kenneth
-French's momentum portfolios into `data/raw/french/` for a cross-check.
-
-When an experiment is saved:
-1. It creates `results/exp_NNN_<name>/` containing:
-   - `config_snapshot.json` (full parameters, git commit, and data fingerprint)
-   - `stats.csv` (standardized performance metrics)
-   - `comparison.csv` (momentum against each benchmark: differences in Sharpe and yearly
-     return, with 90% ranges from 10,000 resamples of 21-day blocks)
-   - `output.txt` (console report)
-   - `equity.png` (equity curves and drawdowns chart)
-2. Appends a tracking row to `results/runs.csv`.
-3. Prints a markdown row to copy-paste into `log.md`.
-
-### 4. Download S&P 500 member prices
-Needs free API keys for Tiingo and Nasdaq Data Link in a `.env` file next to `config.py`
-(`TIINGO_API_KEY=...` and `NASDAQ_DATA_LINK_API_KEY=...`). The download resumes where it
-stopped and waits out Tiingo's hourly limit, so a first run takes several hours:
-```powershell
-python data.py        # one price file per company in data/prices/
-python coverage.py    # missing member-days by year, and which companies are missing
-```
-Where our prices and WIKI disagree by more than 10 points on a day (often a spin-off a
-source did not adjust for), a third source decides; three different answers are left for a
-decision by hand. `coverage.py` also lists any two companies holding the same price
-history, a sign that one was given the other's prices. Prices stay in `data/`, which git
-ignores, because Tiingo's data may not be shared.
-
-### 5. Run a model through the walk-forward test
-Each December from 2012 to 2022 the model is retrained on earlier months only, then picks the
-next twelve months' top 50. The report gives the monthly rank correlation, yearly returns by
-fifth of the ranking, results at 10, 20 and 40 bps, results without the best stock, and 90%
-ranges against equal weight and momentum over the same days:
-```powershell
-python walkforward.py                    # check: momentum through the test matches the backtest
-python walkforward.py --model ridge      # or lightgbm; add --save <name> --note "..." to record it
-```
+The tests run on made-up prices, with no download. They cover the signals, the execution
+delay, costs, drifting weights, companies that leave, the ranges, the inputs, the walk-forward
+gap and leak tests, both models, the report, and the final check's one-run rule. GitHub
+Actions runs them on every push.
 
 ## Files
-- `config.py`       all settings (universe, parameters, costs)
-- `data.py`         40-stock prices, and S&P 500 member prices by company (Yahoo, Tiingo, WIKI)
+- `config.py`       all settings (universe, parameters, costs, the holdout start)
+- `data.py`         member prices by company (Yahoo, Tiingo, WIKI), the hand decisions, the 40-stock prices
 - `universe.py`     who was in the S&P 500 on each date, with one id per company across renames
-- `coverage.py`     how many member-days have no price, by year
+- `coverage.py`     how many member-days have no price, by year, and the data checks
 - `reference/`      membership files from [fja05680/sp500](https://github.com/fja05680/sp500) (MIT) and `symbols.csv`
-- `explore.py`      distribution, volatility, autocorrelation
+- `explore.py`      distribution, volatility, autocorrelation (40 stocks)
 - `baseline.py`     monthly top-N momentum and the backtest (drift, costs, companies that leave)
 - `inference.py`    90% ranges for differences between strategies (block bootstrap)
-- `features.py`     the model's ten inputs (returns, volatility, beta, volume...), ranked each day
+- `features.py`     the model's ten inputs, ranked each day
 - `model.py`        the models that rank stocks: ridge (a weighted sum of the inputs) and LightGBM (many small decision trees)
-- `report.py`       the plan's report for a model: rank correlation, fifths, costs, without the best stock, 90% ranges
+- `report.py`       a model's report: rank correlation, fifths, costs, without the best stock, 90% ranges, verdict
 - `walkforward.py`  retrain each December on earlier months only; runs a model with its
                     report (`--model`), or checks that momentum through it matches the backtest
-- `final_check.py`  step 7: every strategy once on January 2024 onwards (`--rehearsal` first);
+- `final_check.py`  every strategy once on January 2024 onwards (`--rehearsal` first);
                     the only script that reads prices from 2024 on, and it refuses a second run
-- `experiment.py`   automatic experiment tracking and snapshot saving
-- `log.md`          log of every idea tried and rejected
-- `results/`        saved experiment runs and index
+- `experiment.py`   experiment tracking and snapshot saving
+- `log.md`          every idea tried, its result and whether it was kept
+- `results/`        saved runs, `runs.csv` and the final check
+- `docs/`           the coverage chart
 
-## Known limitations (keep this list honest and growing)
-- The S&P 500 members of each day, including companies that left, but 49 of 890
-  companies have no free price data (mostly companies that left in 2008-2010).
-- Flat cost per side for every stock and day, no taxes.
+## Known limitations
+- 49 of 890 member companies have no free price data, mostly ones that left in 2008-2010
+  (8.0% of member-days missing in 2008, under 1% from 2013).
+- Prices are merged from free sources by fixed rules; 17 days were changed and 8 more checked by hand.
+- One flat cost per side for every stock and day (20 bps; 10 and 40 also reported), trades at
+  the close, no market impact, no taxes.
+- Only price and volume inputs: no company fundamentals, no industry or size adjustment.
+- One portfolio design: monthly, top 50, equal weight.
+- Eleven test years can only detect a fairly large improvement (about 0.24 of Sharpe).
+- The first two experiments saw 2024-2026 for momentum and equal weight on the 40 stocks, so
+  the final check is unseen for the models but not for those two ideas.
 - SPY is a research benchmark only. EU retail trades a UCITS equivalent
-  (see TRADING_MAP in config.py; verify the ticker in Trading 212).
+  (see TRADING_MAP in config.py).
 
-## Next
-Labels (triple barrier), features, purged walk-forward validation, LightGBM ranker,
-IC and quintile plots, nightly signal output.
-
-IC and quintile plots, nightly signal output.
+## Not done
+Live paper trading and a nightly signal were in the original README and were not built. Any new
+idea would be a new numbered experiment, and there are no unseen years left to test it on
+until more data arrives.

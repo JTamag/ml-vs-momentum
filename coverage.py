@@ -7,7 +7,8 @@ dates in the price files, never prices or returns, so it may include 2024 onward
 Two checks use returns, and only before HOLDOUT_START: daily moves above 50% (a missed
 split looks like one) and pairs of companies holding the same price history.
 
-Run: python coverage.py      prints the report and writes results/coverage/
+Run: python coverage.py      prints the report, writes results/coverage/ and the chart
+                             docs/coverage_by_year.png (shown in the README)
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ FIRST_YEAR = 2008
 TEST_YEARS = range(2013, 2024)          # at most 2% missing
 TRAINING_YEARS = range(2008, 2013)      # at most 10% missing
 OUT_DIR = C.ROOT / "results" / "coverage"
+CHART = C.ROOT / "docs" / "coverage_by_year.png"
 SAME_HISTORY_SHARE = D.SAME_COMPANY_SHARE   # two companies agreeing this often hold one company's prices
 MOVED_AT_LEAST = 0.005                      # quiet days agree by chance, so count only days that moved
 MIN_SHARED_DAYS = 60
@@ -140,6 +142,50 @@ def survivor_agreement(symbols: pd.DataFrame, progress: dict) -> tuple[float, in
     return (agree / total if total else float("nan")), total, companies
 
 
+def save_chart(by_year: pd.DataFrame, path) -> None:
+    """Bars of the missing share by year, with the plan's limits (none for the final-check years)."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    blue, ink, ink2, grid = "#257de0", "#191919", "#666666", "#e6e6e6"
+    share = by_year["missing_share"] * 100
+    years = share.index.to_numpy()
+    fig, ax = plt.subplots(figsize=(10, 4.8))
+    ax.bar(years, share, width=0.7, color=blue, label="Missing share of member-days")
+    limited = by_year["limit"].dropna() * 100
+    xs, ys = [], []
+    for y, v in limited.items():
+        xs += [y - 0.4, y + 0.4]
+        ys += [v, v]
+    ax.plot(xs, ys, color=ink2, linewidth=1.5, linestyle=(0, (4, 3)),
+            label="Limit set in advance (10% training years, 2% test years)")
+    for y in [years[0], 2013, 2023, years[-1]]:
+        if y in share.index:
+            text = "<0.01%" if share[y] < 0.01 else f"{share[y]:.2f}%"
+            ax.annotate(text, (y, share[y]), xytext=(0, 4), textcoords="offset points",
+                        ha="center", color=ink, fontsize=9)
+    final = [y for y in years if pd.isna(by_year.loc[y, "limit"])]
+    if final:
+        ax.annotate("final check:\nno limit set", (np.mean(final), 2.4), ha="center", color=ink2, fontsize=9)
+    ax.set_xticks(years)
+    ax.tick_params(axis="x", labelrotation=45)
+    ax.set_ylabel("Missing (% of member-days)", color=ink2)
+    ax.set_ylim(0, max(11, share.max() * 1.15))
+    for side in ["top", "right"]:
+        ax.spines[side].set_visible(False)
+    for side in ["left", "bottom"]:
+        ax.spines[side].set_color(grid)
+    ax.grid(axis="y", color=grid, linewidth=0.8)
+    ax.set_axisbelow(True)
+    ax.tick_params(length=0, colors=ink2)
+    ax.legend(frameon=False, loc="upper right", labelcolor=ink)
+    ax.set_title("S&P 500 member-days with no price, by year", color=ink, loc="left", fontsize=11)
+    fig.tight_layout()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=130)
+    plt.close(fig)
+
+
 def main() -> None:
     symbols = U.load_symbols()
     ids = sorted(symbols["company_id"].unique())
@@ -162,6 +208,7 @@ def main() -> None:
     by_year.to_csv(OUT_DIR / "coverage_by_year.csv", float_format="%.4f")
     missing.to_csv(OUT_DIR / "missing_companies.csv", index=False)
     twins.to_csv(OUT_DIR / "same_histories.csv", index=False)
+    save_chart(by_year, CHART)
 
     shown = by_year.assign(missing_share=by_year["missing_share"].map("{:.2%}".format),
                            limit=by_year["limit"].map(lambda x: "" if pd.isna(x) else f"{x:.0%}"))
@@ -186,7 +233,7 @@ def main() -> None:
     print(f"Company pairs with the same price history while both were members: {len(twins)}")
     if len(twins):
         print(twins.to_string(index=False))
-    print(f"\nWritten to {OUT_DIR.relative_to(C.ROOT)}/")
+    print(f"\nWritten to {OUT_DIR.relative_to(C.ROOT)}/ and {CHART.relative_to(C.ROOT)}")
 
 
 if __name__ == "__main__":
