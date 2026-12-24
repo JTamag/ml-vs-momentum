@@ -142,6 +142,7 @@ python replay.py                                    # keeps the daily results of
 python danger.py                                    # experiment 7: which stocks will swing the most next month
 python danger.py --rehearsal                        # the danger final run's code on 2022-2023
 python danger.py --final                            # once; refuses if results/danger_final/ exists
+python explain.py                                   # why the models fell behind: hidden bets, luck, ridge's habits
 python charts.py                                    # draws the pictures in docs/ from the saved results
 ```
 
@@ -150,8 +151,9 @@ ranges, an equity chart (for strategies) and a snapshot of every setting, with t
 a fingerprint of the price files. Free sources revise their prices from time to time, so a new
 download may differ slightly from ours; compare its fingerprint with the one in each snapshot. The
 price files themselves are not in this repo, because Tiingo's free data may not be shared. `replay.py`
-runs only on our price files: it rebuilds those four runs, checks that every line of their saved
-tables comes out the same, and then keeps their daily results in `results/replay/`.
+and `explain.py` run only on our price files. The first rebuilds those four runs, checks that every line
+of their saved tables comes out the same, and then keeps their daily results in `results/replay/`. The
+second starts from those daily results, so it needs no training.
 
 `python walkforward.py` with no options checks that momentum run through the walk-forward
 code gives exactly the backtest's returns. `python explore.py` plots the 40-stock data.
@@ -163,8 +165,8 @@ code gives exactly the backtest's returns. `python explore.py` plots the 40-stoc
 
 The tests run on made-up prices, with no download. They cover the signals, the execution
 delay, costs, drifting weights, companies that leave, the ranges, the inputs, the walk-forward
-gap and leak tests, both models, the report, the one-run rule of the final runs, the replay, and
-the danger rankings.
+gap and leak tests, both models, the report, the one-run rule of the final runs, the replay, the
+danger rankings, the hidden bets, the random pickers and the pictures.
 GitHub Actions runs them on every push.
 
 ## Files
@@ -182,13 +184,15 @@ GitHub Actions runs them on every push.
 - `walkforward.py`  retrain each December on earlier months only; runs a model with its
                     report (`--model`), or checks that momentum through it matches the backtest
 - `final_check.py`  every strategy once on January 2024 onwards (`--rehearsal` first); it
-                    refuses a second run. Only it, its replay and `danger.py --final` read prices
-                    from 2024 on
+                    refuses a second run. Only it, its replay, `explain.py` and `danger.py --final`
+                    read prices from 2024 on
 - `replay.py`       rebuilds experiments 3 to 5 and the final check exactly, to keep their daily
                     results, picks and scores, and the same tables with cash subtracted
 - `danger.py`       which stocks will swing the most next month: ridge and LightGBM against two simple
                     guesses, through the same walk-forward test, and once on January 2024 to November
                     2026 (`--final`)
+- `explain.py`      why the two return models fell behind, from their saved results: their bets on known
+                    styles, 1,000 random pickers to compare with, and what ridge learned each year
 - `charts.py`       draws the pictures from the saved results, all in one style (no prices needed)
 - `experiment.py`   experiment tracking and snapshot saving
 - `log.md`          every idea tried, its result and whether it was kept

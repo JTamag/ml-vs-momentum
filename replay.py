@@ -195,11 +195,16 @@ def save(folder, kept: dict[str, pd.DataFrame]) -> str:
     return report
 
 
-def main() -> None:
+def refuse_unless_ready(what: str) -> None:
+    """Stop unless everything is committed and the price files are the ones behind the saved runs."""
     if E._git("status", "--porcelain", "--untracked-files=no") != "":        # None without a repository
-        raise SystemExit("Refused: commit your changes first, so the replay is tied to its code")
+        raise SystemExit(f"Refused: commit your changes first, so {what} is tied to its code")
     if E._data_fingerprint() != FINGERPRINT:
         raise SystemExit("Refused: these are not the price files behind the saved runs")
+
+
+def main() -> None:
+    refuse_unless_ready("the replay")
     print("\n" + save(E.RESULTS / "replay", replay()))
 
 

@@ -1,4 +1,7 @@
-"""Tests for the pictures: the amounts they show and where the labels go (made-up returns)."""
+"""Tests for the pictures: the amounts they show, their titles and where the labels go (made-up results)."""
+import itertools
+import json
+
 import matplotlib.colors
 import numpy as np
 import pandas as pd
@@ -6,6 +9,7 @@ import pytest
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 
 import charts as CH
+import features as F
 
 
 def test_ten_thousand_dollars_grow_by_each_days_return():
@@ -70,8 +74,122 @@ def test_every_third_month_is_orange():
     assert set(colors) == {CH.ORANGE, CH.GREY}
 
 
+PARTS = ["Whole market", "Small companies", "Cheap companies", "Profitable companies", "Companies that invest little",
+         "Recent winners", "Unexplained", "Extra trading costs", "Total"]
+
+
+def made_up_bets(ridge_low=-3.0, lightgbm_low=-4.0):
+    """Two models' parts in points a year. Both unexplained parts start at the given low ends."""
+    models = [("Ridge", [2.1, -0.4, 0.3, -0.04, 0.0, -1.4, -1.1, -2.9, -3.4], ridge_low),
+              ("LightGBM", [1.2, -0.3, -0.1, -0.9, 0.2, -0.4, -2.3, -3.5, -6.1], lightgbm_low)]
+    tables = {}
+    for model, points, low in models:
+        table = pd.DataFrame({"points": points, "points_low": np.subtract(points, 1.0)}, index=PARTS)
+        table.loc["Unexplained", "points_low"] = low
+        tables[model] = table.assign(real=[k % 2 == 0 for k in range(9)])
+    return pd.concat(tables, names=["model", "part"])
+
+
+def boxes(fig, texts):
+    """Where each text ends up in the picture, after drawing it."""
+    FigureCanvasAgg(fig).draw()
+    return [text.get_window_extent() for text in texts if text.get_text()]
+
+
+def assert_readable(fig, texts):
+    """Every text lies inside the picture and none touches another."""
+    places = boxes(fig, texts)
+    assert all(fig.bbox.contains(p.x0, p.y0) and fig.bbox.contains(p.x1, p.y1) for p in places)
+    assert not any(a.overlaps(b) for a, b in itertools.combinations(places, 2))
+
+
+def test_the_hidden_bets_carry_their_numbers_and_a_real_one_is_blue():
+    fig = CH.hidden_bet(made_up_bets(), "October 2026")
+    left, right = fig.axes
+    assert [text.get_text() for text in left.texts] == ["+2.1", "-0.4", "+0.3", "0.0", "0.0", "-1.4", "-1.1", "-2.9",
+                                                        "-3.4"]
+    assert [ax.get_title() for ax in fig.axes] == ["Ridge", "LightGBM"]
+    for ax in fig.axes:
+        colors = [matplotlib.colors.to_hex(bar.get_facecolor()) for bar in ax.patches]
+        assert colors == [CH.BLUE, CH.GREY] * 4 + [CH.BLUE]
+        assert ax.get_ylim()[0] > ax.get_ylim()[1]                              # the first part is on top
+    assert left.get_xlim() == right.get_xlim()
+    names = left.get_yticklabels()
+    assert [name.get_text().replace("\n", " ") for name in names] == PARTS
+    assert_readable(fig, [*names, *left.texts, *right.texts, *fig.texts, left.title, right.title])
+    assert "January 2013 to October 2026" in fig.texts[1].get_text()
+
+
+def test_only_an_unexplained_part_surely_above_zero_counts_as_skill():
+    title = lambda *lows: CH.hidden_bet(made_up_bets(*lows), "October 2026").texts[0].get_text()
+    assert title(-0.1, -0.1) == "Neither model shows skill of its own"
+    assert title(0.1, -0.1) == "Only Ridge shows skill of its own"
+    assert title(-0.1, 0.1) == "Only LightGBM shows skill of its own"
+    assert title(0.1, 0.1) == "Both models show skill of their own"
+
+
+PICKERS = pd.Series(np.random.default_rng(5).normal(0.125, 0.010, 1000))
+
+
+def hill(**yearly_returns):
+    """The made-up pickers, around 12.5% a year, and strategies with the given yearly returns."""
+    luck = pd.DataFrame({"yearly_return": yearly_returns})
+    luck["pickers_beaten"] = [int((PICKERS < own).sum()) for own in luck["yearly_return"]]
+    return CH.random_pickers(PICKERS, luck, "October 2026")
+
+
+def test_the_hill_holds_every_picker_and_each_line_says_how_many_it_beat():
+    fig = hill(Ridge=0.114, LightGBM=0.090, Momentum=0.170)
+    ax = fig.axes[0]
+    inside = [((PICKERS >= bar.get_x()) & (PICKERS < bar.get_x() + 0.0025)).sum() for bar in ax.patches]
+    assert sum(inside) == 1000
+    assert [bar.get_height() for bar in ax.patches] == pytest.approx(np.divide(inside, max(inside)))
+    assert {name.get_text(): beat.get_text() for name, beat in zip(ax.texts[::2], ax.texts[1::2])} == {
+        "Ridge": f"beat {(PICKERS < 0.114).sum()} of 1,000", "LightGBM": "beat 0 of 1,000",
+        "Momentum": "beat 1,000 of 1,000"}
+    lines = {line.get_xdata()[0]: line.get_color() for line in ax.lines}
+    assert lines == {0.114: CH.BLUE, 0.090: CH.BLUE, 0.170: CH.INK}
+
+
+def test_the_labels_beside_the_lines_never_touch_whatever_the_order():
+    for returns in itertools.permutations((0.100, 0.114, 0.144)):
+        fig = hill(**dict(zip(("Ridge", "LightGBM", "Momentum"), returns)))
+        assert_readable(fig, [*fig.axes[0].texts, *fig.texts, *fig.axes[0].get_xticklabels()[1:-1]])
+    close = hill(Ridge=0.1250, LightGBM=0.1251, Momentum=0.1252)                # all three at the top of the hill
+    assert_readable(close, [*close.axes[0].texts, *close.texts])
+    top_of_the_hill = close.axes[0].transData.transform((0, 1))[1]
+    assert all(box.y0 > top_of_the_hill for box in boxes(close, close.axes[0].texts))
+
+
+def test_the_title_of_the_hill_follows_the_numbers():
+    title = lambda ridge, lightgbm: hill(Ridge=ridge, LightGBM=lightgbm, Momentum=0.13).texts[0].get_text()
+    assert title(0.11, 0.10) == "Most random pickers beat both models"
+    assert title(0.14, 0.10) == "Most random pickers beat only LightGBM"
+    assert title(0.11, 0.14) == "Most random pickers beat only Ridge"
+    assert title(0.14, 0.15) == "Both models beat most random pickers"
+
+
+def test_ridge_likes_in_blue_avoids_in_orange_and_ignores_in_white():
+    assert list(CH.INPUTS) == F.INPUTS                                          # every input has a plain name
+    weights = pd.DataFrame(0.0, index=[f"{year}-12-31" for year in range(2012, 2026)], columns=F.INPUTS)
+    weights.loc["2012-12-31", "ret_12m"] = 0.02
+    weights.loc["2025-12-31", "volume_trend"] = -0.04
+    fig = CH.what_ridge_learned(weights)
+    ax = fig.axes[0]
+    FigureCanvasAgg(fig).draw()
+    colors = ax.collections[0].get_facecolor().reshape(10, 14, 4)
+    halfway_to_blue = (1 + np.array(matplotlib.colors.to_rgba(CH.BLUE))) / 2    # half as strong as the strongest
+    assert colors[9, 13] == pytest.approx(matplotlib.colors.to_rgba(CH.ORANGE), abs=0.005)
+    assert colors[0, 0] == pytest.approx(halfway_to_blue, abs=0.005)
+    colors[0, 0] = colors[9, 13] = 1
+    assert (colors == 1).all()                                                  # everything else is pure white
+    assert ax.get_ylim() == (10, 0) and ax.get_yticklabels()[0].get_text() == "Up over 12 months"
+    assert [label.get_text() for label in ax.get_xticklabels()] == ["2012", "2015", "2018", "2021", "2024"]
+    assert_readable(fig, [*fig.texts, *ax.get_yticklabels(), *ax.get_xticklabels()])
+
+
 def test_the_pictures_are_drawn_from_the_saved_results(tmp_path, monkeypatch, capsys):
-    for name in ("REPLAY", "DANGER", "DANGER_FINAL"):
+    for name in ("REPLAY", "DANGER", "DANGER_FINAL", "EXPLAIN"):
         (tmp_path / name).mkdir()
         monkeypatch.setattr(CH, name, tmp_path / name)
     monkeypatch.setattr(CH, "DOCS", tmp_path / "docs")
@@ -84,14 +202,30 @@ def test_the_pictures_are_drawn_from_the_saved_results(tmp_path, monkeypatch, ca
         fifths.to_csv(tmp_path / name / "fifths.csv", index=False)
     pattern = pd.DataFrame({"months_before": range(1, 13), "link": 0.1})
     pattern.to_csv(tmp_path / "DANGER" / "three_month_pattern.csv", index=False)
+    made_up_bets().to_csv(tmp_path / "EXPLAIN" / "hidden_bet.csv")
+    pd.Series(rng.normal(0.125, 0.01, 1000), index=pd.RangeIndex(1, 1001, name="picker"), name="yearly_return").to_csv(
+        tmp_path / "EXPLAIN" / "random_pickers.csv")
+    luck = pd.DataFrame({"yearly_return": [0.11, 0.10, 0.14], "pickers_beaten": [70, 6, 930]},
+                        index=pd.Index(["Ridge", "LightGBM", "Momentum"], name="strategy"))
+    luck.to_csv(tmp_path / "EXPLAIN" / "against_luck.csv")
+    pd.DataFrame(0.01, index=pd.Index(["2012-12-31", "2013-12-31"], name="retrained"), columns=F.INPUTS).to_csv(
+        tmp_path / "EXPLAIN" / "ridge_weights.csv")
+    (tmp_path / "EXPLAIN" / "config_snapshot.json").write_text(
+        json.dumps({"bet_last_day": "2026-10-30", "last_month": "2026-09"}), encoding="utf-8")
     drawn_from, two_periods = [], CH.danger_two_periods
     monkeypatch.setattr(CH, "danger_two_periods", lambda *both: drawn_from.extend(both) or two_periods(*both))
+    ends = {}
+    for name in ("hidden_bet", "random_pickers"):
+        draw = getattr(CH, name)
+        monkeypatch.setattr(CH, name, lambda *args, name=name, draw=draw: ends.update({name: args[-1]}) or draw(*args))
 
     CH.main()
     drawn = sorted((tmp_path / "docs").iterdir())
-    assert [p.name for p in drawn] == ["danger_2013_2023.png", "danger_two_periods.png", "ten_thousand.png",
-                                       "three_month_pattern.png"]
+    assert [p.name for p in drawn] == ["danger_2013_2023.png", "danger_two_periods.png", "hidden_bet.png",
+                                       "random_pickers.png", "ten_thousand.png", "three_month_pattern.png",
+                                       "what_ridge_learned.png"]
     assert all(p.read_bytes().startswith(b"\x89PNG") for p in drawn)
     assert [set(swing) for swing in drawn_from] == [{0.2}, {0.3}]                # the older years, then the newest
+    assert ends == {"hidden_bet": "October 2026", "random_pickers": "September 2026"}
     ridge = 10_000 * (1 + after_costs["Ridge"]).prod()
     assert f"${ridge:,.0f}" in capsys.readouterr().out

@@ -54,8 +54,8 @@ def test_the_rehearsal_treats_2022_and_2023_as_final_and_can_run_again(final_set
     assert not (final_setup / "results" / "final_check").exists()
 
 
-def test_only_the_final_runs_and_the_replay_read_prices_from_2024_on():
+def test_only_the_final_runs_the_replay_and_explain_read_prices_from_2024_on():
     root = Path(__file__).resolve().parent.parent
     call = re.compile(r"(load_panel|benchmark_prices|french_momentum|get_prices)\([^)]*final\s*=(?!\s*False)")
     readers = [p.name for p in root.glob("*.py") if call.search(p.read_text(encoding="utf-8"))]
-    assert sorted(readers) == ["danger.py", "final_check.py", "replay.py"]
+    assert sorted(readers) == ["danger.py", "explain.py", "final_check.py", "replay.py"]

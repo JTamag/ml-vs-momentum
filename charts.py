@@ -4,12 +4,19 @@ Every picture has one message, written as its title in plain words, on a white b
 grid and with text that is large enough for a phone. Blue is for picking winners, orange for danger
 and grey for the rest.
 
-Run: python charts.py       reads the results saved by replay.py and danger.py; needs no prices or keys
+Run: python charts.py       reads the results saved by replay.py, danger.py and explain.py; needs no
+                            prices or keys
 """
 from __future__ import annotations
 
+import json
+import textwrap
+
+import numpy as np
 import pandas as pd
+from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.figure import Figure
+from matplotlib.ticker import MultipleLocator, PercentFormatter
 
 import config as C
 
@@ -19,12 +26,17 @@ DOCS = C.ROOT / "docs"
 REPLAY = C.ROOT / "results" / "replay"
 DANGER = C.ROOT / "results" / "exp_007_danger"
 DANGER_FINAL = C.ROOT / "results" / "danger_final"
+EXPLAIN = C.ROOT / "results" / "explain"
 
 START_MONEY = 10_000
 FINAL_CHECK = pd.Timestamp("2024-01-02")                     # the day between the two runs
 MODELS = ["Ridge", "LightGBM"]
 LABELS = {"SPY": "S&P 500 (SPY)", "Equal weight": "Equal weight", "Momentum": "Momentum",
           "Ridge": "Ridge", "LightGBM": "LightGBM"}
+INPUTS = {"ret_12m": "Up over 12 months", "ret_6m": "Up over 6 months", "ret_3m": "Up over 3 months",
+          "ret_1m": "Up last month", "volatility": "Swings a lot", "beta": "Moves with the market",
+          "max_gain": "Big one-day jump", "from_high": "Near its yearly high",
+          "trading_value": "Traded a lot", "volume_trend": "Trading is picking up"}
 
 
 def new_chart(title: str, subtitle: str, box: tuple) -> tuple:
@@ -161,15 +173,107 @@ def three_month_pattern(link: pd.Series) -> Figure:
     return fig
 
 
+def hidden_bet(bets: pd.DataFrame, end: str) -> Figure:
+    """Each model's gap to equal weight, split into its bets on known styles, what they leave unexplained
+    and the extra trading costs. The title follows the numbers: a model shows skill of its own only if the
+    90% range of its unexplained part is fully above zero."""
+    skilled = [model for model in MODELS if bets.loc[(model, "Unexplained"), "points_low"] > 0]
+    title = ["Neither model shows skill of its own", f"Only {' '.join(skilled)} shows skill of its own",
+             "Both models show skill of their own"][len(skilled)]
+    fig, left = new_chart(title, "What made each model differ from owning every stock\n"
+                                 f"equally, in points a year, January 2013 to {end}", box=(0.345, 0.095, 0.31, 0.63))
+    right = add_plot(fig, (0.675, 0.095, 0.31, 0.63))
+    low, high = min(0, bets["points"].min()), max(0, bets["points"].max())
+    room = 0.45 * (high - low)                                  # for the numbers beyond the bars
+    for ax, model in zip((left, right), MODELS):
+        parts = bets.loc[model]
+        places = range(len(parts))
+        ax.barh(places, parts["points"], height=0.7, color=np.where(parts["real"], BLUE, GREY))
+        ax.axvline(0, color=AXIS, lw=1)
+        ax.axhline(len(parts) - 1.5, color=AXIS, lw=1)          # the total is the sum of the rows above it
+        for place, points in zip(places, parts["points"]):
+            number = f"{points:+.1f}" if abs(points) >= 0.05 else "0.0"
+            ax.annotate(number, (points, place), (5 if points >= 0 else -5, 0), textcoords="offset points",
+                        ha="left" if points >= 0 else "right", va="center_baseline", fontsize=14,
+                        fontweight="bold", color=INK)
+        ax.spines["bottom"].set_visible(False)
+        ax.set_title(model, fontsize=15, color=INK, pad=4)
+        ax.set(xticks=[], yticks=[], xlim=(low - room * (low < 0), high + room), ylim=(len(parts) - 0.5, -0.5))
+    left.set_yticks(places, [textwrap.fill(part, 20) for part in parts.index], color=INK, linespacing=0.9)
+    for x, color, meaning in [(0.36, BLUE, "Real"), (0.52, GREY, "Could be chance")]:
+        fig.text(x, 0.043, "\u25a0", fontsize=17, color=color, va="center")
+        fig.text(x + 0.035, 0.04, meaning, fontsize=14, color=SOFT_INK, va="center")
+    return fig
+
+
+def random_pickers(pickers: pd.Series, luck: pd.DataFrame, end: str) -> Figure:
+    """The hill of the random pickers' yearly returns, with a line for each strategy and how many pickers it
+    beat. The title follows the numbers."""
+    behind = [model for model in MODELS if luck.loc[model, "pickers_beaten"] < len(pickers) / 2]
+    title = ["Both models beat most random pickers", f"Most random pickers beat only {' '.join(behind)}",
+             "Most random pickers beat both models"][len(behind)]
+    fig, ax = new_chart(title, f"{len(pickers):,} pickers who each drew 50 random stocks every month:\n"
+                               f"yearly return before costs, January 2013 to {end}", box=(0.03, 0.09, 0.94, 0.66))
+    step = 0.0025                                               # a quarter of a point for each bar
+    edges = np.arange(np.floor(pickers.min() / step), pickers.max() / step + 1) * step
+    heights = np.histogram(pickers, edges)[0]
+    ax.bar(edges[:-1], heights / heights.max(), width=0.9 * step, align="edge", color=AXIS)
+
+    # The lowest strategy's label goes left of its line, the highest one's right, and the middle one's on top
+    lines = luck.sort_values("yearly_return")
+    low, high = edges[0], edges[-1]
+    for _ in range(50):                                         # widen until the outer labels fit
+        room = 0.28 * (high - low)
+        low, high = min(low, lines["yearly_return"].iloc[0] - room), max(high, lines["yearly_return"].iloc[-1] + room)
+    for (name, line), side in zip(lines.iterrows(), ("right", "center", "left")):
+        top, text_at, shift = (1.42, 1.45, 0) if side == "center" else (1.26, 1.04, 6 if side == "left" else -6)
+        at = line["yearly_return"]
+        ax.plot([at, at], [0, top], color=BLUE if name in MODELS else INK, lw=2.5)
+        text = {"textcoords": "offset points", "ha": side, "va": "bottom", "fontsize": 14, "color": INK}
+        ax.annotate(name, (at, text_at), (shift, 19), fontweight="bold", **text)
+        ax.annotate(f"beat {line['pickers_beaten']:,.0f} of {len(pickers):,}", (at, text_at), (shift, 0), **text)
+    ax.set(xlim=(low, high), ylim=(0, 1.75), yticks=[])
+    ax.xaxis.set_major_locator(MultipleLocator(0.02))
+    ax.xaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+    return fig
+
+
+def what_ridge_learned(weights: pd.DataFrame) -> Figure:
+    """Ridge's weight on each input, every December: blue if it liked stocks that are high on it, orange if
+    it avoided them, white if it ignored it."""
+    fig, ax = new_chart("Ridge always avoided last month's winners",
+                        "What ridge learned each December: stocks it liked are blue,\n"
+                        "stocks it avoided are orange, and white means ignored", box=(0.355, 0.09, 0.615, 0.66))
+    strongest = weights.abs().max().max()
+    colors = LinearSegmentedColormap.from_list("avoided to liked", [ORANGE, "white", BLUE], N=257)   # 0 is white
+    ax.pcolormesh(weights[list(INPUTS)].T, cmap=colors, vmin=-strongest, vmax=strongest)
+    ax.set_ylim(len(INPUTS), 0)                                 # the first input on top
+    ax.set_yticks(np.arange(len(INPUTS)) + 0.5, INPUTS.values(), color=INK)
+    years = [day[:4] for day in weights.index]
+    ax.set_xticks(np.arange(0, len(years), 3) + 0.5, years[::3])
+    ax.spines[:].set_visible(True)
+    ax.spines[:].set_color(AXIS)
+    return fig
+
+
 def main() -> None:
     after_costs = pd.read_csv(REPLAY / "after_costs.csv", index_col="date", parse_dates=True)
     fifths = pd.read_csv(DANGER / "fifths.csv", index_col="fifth")
     newest = pd.read_csv(DANGER_FINAL / "fifths.csv", index_col="fifth")
     pattern = pd.read_csv(DANGER / "three_month_pattern.csv", index_col="months_before")
+    bets = pd.read_csv(EXPLAIN / "hidden_bet.csv", index_col=["model", "part"])
+    pickers = pd.read_csv(EXPLAIN / "random_pickers.csv", index_col="picker")["yearly_return"]
+    luck = pd.read_csv(EXPLAIN / "against_luck.csv", index_col="strategy")
+    weights = pd.read_csv(EXPLAIN / "ridge_weights.csv", index_col="retrained")
+    about = json.loads((EXPLAIN / "config_snapshot.json").read_text(encoding="utf-8"))
+    bets_end, pickers_end = (f"{pd.Timestamp(about[end]):%B %Y}" for end in ("bet_last_day", "last_month"))
     pictures = {"ten_thousand": ten_thousand(after_costs),
                 "danger_2013_2023": danger_staircase(fifths["real_swing"]),
                 "danger_two_periods": danger_two_periods(fifths["real_swing"], newest["real_swing"]),
-                "three_month_pattern": three_month_pattern(pattern["link"])}
+                "three_month_pattern": three_month_pattern(pattern["link"]),
+                "hidden_bet": hidden_bet(bets, bets_end),
+                "random_pickers": random_pickers(pickers, luck, pickers_end),
+                "what_ridge_learned": what_ridge_learned(weights)}
     DOCS.mkdir(exist_ok=True)
     for name, fig in pictures.items():
         fig.savefig(DOCS / f"{name}.png", dpi=200)
