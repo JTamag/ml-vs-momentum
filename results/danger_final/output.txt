@@ -1,0 +1,50 @@
+FINAL RUN, done once. These years were used once before, for the return models
+Danger: which S&P 500 stocks will swing the most next month?
+Main model: Ridge (22 inputs), retrained each December from 2023-12-29 to 2025-12-31 on earlier months only
+Period: 2024-01-03 to 2026-11-02, 34 months; 17,088 of 17,103 stock-months are scored (the rest have fewer than 15 days with a price)
+
+Score of each ranking (rank correlation with the real swings, each month, averaged):
+  Ridge (22 inputs)       0.724
+  Ridge (10 old inputs)   0.684
+  LightGBM (22 inputs)    0.732
+  Same as last year       0.679
+  Standard formula (HAR)  0.687
+
+Ridge (22 inputs) minus each simple guess, with 90% ranges (10,000 resamples of 6-month blocks, seed 0):
+  vs Same as last year: +0.044 [+0.036, +0.054]
+  vs Standard formula (HAR): +0.037 [+0.029, +0.045]
+Headline: The model ranks next month's danger a little better than the simple guesses do.
+
+Each fifth of the main model's ranking, from the least feared (1) to the most feared (5):
+      average real swing fell 20% or more
+fifth                                    
+1                  19.5%            0.17%
+2                  23.8%            0.23%
+3                  27.7%            0.76%
+4                  33.1%            1.40%
+5                  46.0%            4.82%
+
+The stock the main model feared most each December, beside the typical stock:
+                 stock                    name real_swing typical_swing
+decision                                                               
+2023-12-29  WBD-202610  Warner Bros. Discovery        34%           22%
+2024-12-31        SMCI              Supermicro        84%           26%
+2025-12-31        HOOD       Robinhood Markets        56%           29%
+
+How well the swing of each past month goes with next month's (rank correlation, both divided by
+the last year's swing), from 1 to 12 months before:
+  1: +0.098  2: +0.091  3: +0.192  4: +0.049  5: +0.035  6: +0.109  7: +0.011  8: -0.001  9: +0.093  10: -0.048  11: -0.043  12: +0.097
+
+The ten stocks the main model fears most on 2026-11-30, with their swing over the last year (not scored: the next month has no result yet):
+      stock                name last_year_swing typical_swing
+place                                                        
+1      SNDK             Sandisk            115%           33%
+2      MRVL  Marvell Technology             89%           33%
+3      LITE            Lumentum            102%           33%
+4      INTC               Intel             87%           33%
+5      CIEN               Ciena             83%           33%
+6        MU   Micron Technology             88%           33%
+7        BE        Bloom Energy            114%           33%
+8       WDC     Western Digital             85%           33%
+9       GLW        Corning Inc.             79%           33%
+10      STX  Seagate Technology             80%           33%

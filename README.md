@@ -109,10 +109,10 @@ Checks on the data:
 - **Cash:** the Sharpe ratio uses daily returns minus the Treasury bill rate in Kenneth French's
   daily factors. The saved tables of experiments 1 to 5 and the final check do not subtract it.
   The tables above do: they are the same runs, rebuilt exactly, from `results/replay/`.
-- **Experiments tried:** seven runs in total, all in `results/runs.csv` and `log.md`. They cover
+- **Experiments tried:** eight runs in total, all in `results/runs.csv` and `log.md`. They cover
   five strategy versions (momentum on the 40 stocks, the same with a trend filter, momentum on
-  the index members, ridge and LightGBM), the final check, and the danger rankings, which are
-  not a strategy.
+  the index members, ridge and LightGBM), the final check, and two runs of the danger rankings
+  (2013-2023, then once on 2024-2026), which are not a strategy.
 
 ## Reproduce it
 
@@ -192,7 +192,8 @@ GitHub Actions runs them on every push.
 - `charts.py`       draws the pictures from the saved results, all in one style (no prices needed)
 - `experiment.py`   experiment tracking and snapshot saving
 - `log.md`          every idea tried, its result and whether it was kept
-- `results/`        saved runs, `runs.csv`, the final check and the replay's daily results
+- `results/`        saved runs, `runs.csv`, the final check, the final run for danger and the replay's daily
+                    results
 - `docs/`           the coverage chart and the pictures from `charts.py`: what $10,000 became with each
                     strategy, how much the stocks in each danger group swung, and the three-month pattern
 
@@ -207,6 +208,7 @@ GitHub Actions runs them on every push.
 - Eleven test years can only detect a fairly large improvement (about 0.24 of Sharpe).
 - The first two experiments saw 2024-2026 for momentum and equal weight on the 40 stocks, so
   the final check is unseen for the models but not for those two ideas.
+- The final run for danger is on years that were used once before, for the return models.
 - SPY is a research benchmark only. EU retail trades a UCITS equivalent
   (see TRADING_MAP in config.py).
 

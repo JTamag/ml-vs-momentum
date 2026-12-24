@@ -1,0 +1,3 @@
+ranking,versus,score_diff,score_low,score_high,block_months,resamples,seed
+Ridge (22 inputs),Same as last year,0.0445,0.0365,0.0535,6,10000,0
+Ridge (22 inputs),Standard formula (HAR),0.0371,0.0288,0.0452,6,10000,0

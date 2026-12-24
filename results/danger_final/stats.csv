@@ -1,0 +1,6 @@
+ranking,months,score,months_positive,t_stat
+Ridge (22 inputs),34,0.72361872,1,76.500683
+Ridge (10 old inputs),34,0.6840822,1,64.878923
+LightGBM (22 inputs),34,0.73158723,1,74.771032
+Same as last year,34,0.67914716,1,61.165626
+Standard formula (HAR),34,0.68650131,1,61.022253
