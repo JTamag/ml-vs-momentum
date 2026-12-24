@@ -24,7 +24,16 @@ The score is the rank correlation between a ranking and the real swings, each mo
 main model beats a simple guess only if the 90% range of the average monthly difference is fully
 above zero.
 
-Run: python danger.py       2013 to 2023; every run is saved as the next numbered experiment
+Run: python danger.py               2013 to 2023; every run is saved as the next numbered experiment
+     python danger.py --rehearsal   the final run's code on 2022 and 2023, to catch a crash before the
+                                    real one; saved to results/danger_final_rehearsal/ (ignored by git)
+     python danger.py --final       January 2024 to November 2026, run once; refuses if git has
+                                    uncommitted changes or results/danger_final/ exists
+
+The final run changes nothing: the same rankings, settings, simple guesses and headline rule. It is
+saved before it is printed, so a crash after seeing it cannot allow a second run. Its years were used
+once before, for the return models (final_check.py), but not for danger. It ends with the ten stocks
+the main model fears most on its last day, which are not scored: their month has no result yet.
 """
 from __future__ import annotations
 
@@ -38,6 +47,7 @@ import config as C
 import data as D
 import experiment as E
 import features as F
+import final_check as FC
 import inference as I
 import model as M
 import report as R
@@ -62,6 +72,8 @@ RANKINGS = {                    # name: (its inputs, its model in model.py)
 }
 BLOCK_MONTHS = 6                # the 90% ranges resample blocks of 6 months
 BIG_FALL = -0.20
+FINAL = ("2023-12-29", "2026-11-30")        # first and last decision; prices stop on the last one
+REHEARSAL = ("2021-12-31", "2023-11-30")    # the same shape, on years before 2024
 
 
 # Swings
@@ -141,7 +153,7 @@ def study(prices: pd.DataFrame, dollar_volume: pd.DataFrame, members: pd.DataFra
         "scores": scores.rename_axis("decision"), "ranges": against_guesses(scores),
         "fifths": pd.DataFrame({"real_swing": by_fifth(predictions[MAIN], real).mean(),
                                 "big_falls": by_fifth(predictions[MAIN], fell).mean()}),
-        "feared": most_feared(predictions[MAIN], real),
+        "feared": most_feared(predictions[MAIN], real), "next_ten": next_ten(predictions[MAIN], past[YEAR]),
         "pattern": three_month_pattern(past, real.loc[months]),
         "retrained": WF.retrain_days(decisions, first, last),
         "period": (prices.index[prices.index.get_loc(months[0]) + C.DELAY],
@@ -189,6 +201,16 @@ def most_feared(predictions: pd.DataFrame, real: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame.from_dict(rows, orient="index").rename_axis("decision")
 
 
+def next_ten(predictions: pd.DataFrame, last_year: pd.DataFrame) -> pd.DataFrame:
+    """The ten highest scores of the last decision day, with each stock's swing over the last year and
+    the typical (median) stock's. Nothing here is a result: that month is not over."""
+    scores = predictions.iloc[-1].dropna()
+    swings = last_year.loc[predictions.index[-1], scores.index]
+    ten = scores.nlargest(10).index
+    return pd.DataFrame({"stock": ten, "last_year_swing": swings[ten].to_numpy(), "typical_swing": swings.median()},
+                        index=pd.RangeIndex(1, len(ten) + 1, name="place"))
+
+
 def three_month_pattern(past: dict[str, pd.DataFrame], real: pd.DataFrame) -> pd.Series:
     """How well the swing of each of the last 12 months goes with next month's (real): their rank
     correlation each month, averaged. Both are first divided by the stock's swing over the last
@@ -201,16 +223,17 @@ def three_month_pattern(past: dict[str, pd.DataFrame], real: pd.DataFrame) -> pd
 
 # The experiment
 
-def report(out: dict) -> tuple[pd.DataFrame, str]:
-    """The table of scores, and the text to print and save."""
+def report(out: dict, opening: str = "") -> tuple[pd.DataFrame, str]:
+    """The table of scores, and the text to print and save. With an opening line (the final run and its
+    rehearsal), the text also ends with the ten stocks feared most on the last decision day."""
     stats = pd.DataFrame({name: R.ic_summary(s) for name, s in out["scores"].items()}).T
     stats = stats.rename(columns={"average": "score"}).rename_axis("ranking")
     fifths = pd.DataFrame({"average real swing": out["fifths"]["real_swing"].map("{:.1%}".format),
                            "fell 20% or more": out["fifths"]["big_falls"].map("{:.2%}".format)})
     percent = lambda x: "-" if pd.isna(x) else f"{x:.0%}"
-    feared = out["feared"].assign(**{c: out["feared"][c].map(percent) for c in ("real_swing", "typical_swing")})
+    in_percent = lambda table: table.assign(**{c: table[c].map(percent) for c in table if c.endswith("_swing")})
     start, end = out["period"]
-    return stats, "\n".join([
+    lines = [
         "Danger: which S&P 500 stocks will swing the most next month?",
         f"Main model: {MAIN}, retrained each December from {out['retrained'][0].date()} to "
         f"{out['retrained'][-1].date()} on earlier months only",
@@ -230,26 +253,34 @@ def report(out: dict) -> tuple[pd.DataFrame, str]:
         fifths.to_string(),
         "",
         "The stock the main model feared most each December, beside the typical stock:",
-        feared.to_string(),
+        in_percent(out["feared"]).to_string(),
         "",
         "How well the swing of each past month goes with next month's (rank correlation, both divided by",
         "the last year's swing), from 1 to 12 months before:",
         "  " + "  ".join(f"{k}: {link:+.3f}" for k, link in out["pattern"].items()),
-    ])
+    ]
+    if opening:
+        day = out["predictions"][MAIN].index[-1].date()
+        lines = [opening, *lines, "", f"The ten stocks the main model fears most on {day}, with their swing over the "
+                 "last year (not scored: the next month has no result yet):", in_percent(out["next_ten"]).to_string()]
+    return stats, "\n".join(lines)
 
 
-def main(argv=None) -> None:
-    parser = argparse.ArgumentParser(description="Danger: which stocks will swing the most next month?")
-    parser.add_argument("--note", default="danger: next month's swing ranked by ridge with 22 inputs, 2013-2023",
-                        help="one line: what this run is")
-    args = parser.parse_args(argv)
+def run_and_save(first: str, last: str, note: str, folder=None, opening: str = "", final: bool = False) -> None:
+    """The study on the real prices, for the decisions from first to last: saved, then printed.
 
-    adj, dollar_volume, members = D.load_panel()
+    Without a folder it is the next numbered experiment. With one (the final run and its rehearsal),
+    prices stop on the last decision day. Only the final run reads prices from 2024 on.
+    """
+    end = last if folder else None
+    adj, dollar_volume, members = (x.loc[:end] for x in D.load_panel(final=final))
+    market = D.benchmark_prices(C.BENCHMARK, final=final).loc[:end]
     last_day, bankrupt = B.departures(members, U.exit_reasons())
-    out = study(adj, dollar_volume, members, D.benchmark_prices(C.BENCHMARK), last_day, bankrupt)
+    out = study(adj, dollar_volume, members, market, last_day, bankrupt, first, last)
     names = U.load_symbols().drop_duplicates("company_id", keep="last").set_index("company_id")["name"]
-    out["feared"].insert(1, "name", out["feared"]["stock"].map(names))
-    stats, text = report(out)
+    for table in ("feared", "next_ten"):
+        out[table].insert(1, "name", out[table]["stock"].map(names))
+    stats, text = report(out, opening)
 
     retrained = [d.date().isoformat() for d in out["retrained"]]
     settings = {
@@ -266,12 +297,40 @@ def main(argv=None) -> None:
         "known_limitations": [
             "49 of 890 index companies have no free price data, mostly ones that left in 2008-2010",
             f"a stock with fewer than {MIN_NEXT} days with a price in the month has no score that month",
+            "2024 to November 2026 was used once before, for the return models (results/final_check/)" if final else
             "quick checks outside this repo had already looked at danger on 2013-2023 (log.md)"]}
-    E.save_run("danger", stats, console_text=text, note=args.note, period=out["period"],
+    tables = {"monthly_scores": out["scores"], "fifths": out["fifths"], "feared": out["feared"],
+              "three_month_pattern": out["pattern"].to_frame()}
+    if folder:
+        settings.update({"first_decision": first, "last_decision": last, "final": final})
+        tables["next_ten"] = out["next_ten"]
+    E.save_run("danger", stats, console_text=text, note=note, period=out["period"],
                data_dates=(adj.index[0], adj.index[-1]), comparison=out["ranges"], extra=settings,
-               tables={"monthly_scores": out["scores"], "fifths": out["fifths"], "feared": out["feared"],
-                       "three_month_pattern": out["pattern"].to_frame()})
-    print("\n" + text)
+               tables=tables, folder=folder, log=final or folder is None)
+    print("\n" + text)                                  # saved before it is shown
+
+
+def main(argv=None) -> None:
+    parser = argparse.ArgumentParser(description="Danger: which stocks will swing the most next month?")
+    parser.add_argument("--note", default="danger: next month's swing ranked by ridge with 22 inputs, 2013-2023",
+                        help="one line: what this numbered experiment is")
+    which = parser.add_mutually_exclusive_group()
+    which.add_argument("--rehearsal", action="store_true", help="the final run's code on 2022 and 2023")
+    which.add_argument("--final", action="store_true", help="January 2024 to November 2026, run once")
+    args = parser.parse_args(argv)
+
+    if args.final:
+        folder = E.RESULTS / "danger_final"
+        if reason := FC.refusal(folder):
+            raise SystemExit(f"Refused: {reason}")
+        run_and_save(*FINAL, "danger, final run: the rankings of experiment 7 with nothing changed, "
+                             "January 2024 to November 2026, run once", folder,
+                     "FINAL RUN, done once. These years were used once before, for the return models", final=True)
+    elif args.rehearsal:
+        run_and_save(*REHEARSAL, "danger, rehearsal of the final run on 2022 and 2023",
+                     E.RESULTS / "danger_final_rehearsal", "REHEARSAL of the final run, on 2022 and 2023")
+    else:
+        run_and_save(WF.FIRST_TEST, WF.LAST_TEST, args.note)
 
 
 if __name__ == "__main__":

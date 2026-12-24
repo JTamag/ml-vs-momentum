@@ -18,6 +18,7 @@ INK, SOFT_INK, AXIS = "#191919", "#666666", "#c2c2c2"       # main text, other t
 DOCS = C.ROOT / "docs"
 REPLAY = C.ROOT / "results" / "replay"
 DANGER = C.ROOT / "results" / "exp_007_danger"
+DANGER_FINAL = C.ROOT / "results" / "danger_final"
 
 START_MONEY = 10_000
 FINAL_CHECK = pd.Timestamp("2024-01-02")                     # the day between the two runs
@@ -32,11 +33,16 @@ def new_chart(title: str, subtitle: str, box: tuple) -> tuple:
     fig = Figure(figsize=(7.2, 5.6), facecolor="white")
     fig.text(0.03, 0.965, title, fontsize=19, fontweight="bold", color=INK, va="top")
     fig.text(0.03, 0.89, subtitle, fontsize=14, color=SOFT_INK, va="top", linespacing=1.35)
+    return fig, add_plot(fig, box)
+
+
+def add_plot(fig: Figure, box: tuple):
+    """A plot with only a grey line below it, and names without tick marks."""
     ax = fig.add_axes(box)
     ax.spines[["top", "right", "left"]].set_visible(False)
     ax.spines["bottom"].set_color(AXIS)
     ax.tick_params(length=0, labelsize=14, labelcolor=SOFT_INK, pad=6)
-    return fig, ax
+    return ax
 
 
 def spread(heights: list[float], gap: float) -> list[float]:
@@ -111,13 +117,36 @@ def bars(ax, heights: pd.Series, colors, number: str) -> None:
     ax.set_xticks(places, heights.index)
 
 
+def danger_bars(ax, real_swing: pd.Series) -> None:
+    """One orange bar for each fifth of the model's ranking, from the least to the most feared."""
+    bars(ax, real_swing.set_axis(["Least\nfeared", "", "", "", "Most\nfeared"]), ORANGE, "{:.0%}")
+
+
 def danger_staircase(real_swing: pd.Series) -> Figure:
     """How much the stocks in each fifth of the model's ranking really swung, on average."""
     fig, ax = new_chart("The stocks the model feared swung most",
                         "How much prices really swung in the next month, as a yearly\n"
                         "rate, S&P 500 stocks in five equal groups, 2013 to 2023",
                         box=(0.03, 0.13, 0.94, 0.62))
-    bars(ax, real_swing.set_axis(["Least\nfeared", "", "", "", "Most\nfeared"]), ORANGE, "{:.0%}")
+    danger_bars(ax, real_swing)
+    return fig
+
+
+def danger_two_periods(before: pd.Series, newest: pd.Series) -> Figure:
+    """The same bars for 2013 to 2023 and for the newest years, side by side on one scale. The title
+    follows the numbers: it says "both times" only if the most feared group swung most in both."""
+    both_times = all(swing.idxmax() == swing.index[-1] for swing in (before, newest))
+    fig, left = new_chart("Both times, the feared stocks swung most" if both_times else
+                          "The feared stocks did not always swing most",
+                          "How much prices really swung in the next month, as a\n"
+                          "yearly rate, S&P 500 stocks in five equal groups", box=(0.03, 0.13, 0.45, 0.55))
+    right = add_plot(fig, (0.52, 0.13, 0.45, 0.55))
+    for ax, real_swing, years in [(left, before, "2013 to 2023"), (right, newest, "2024 to November 2026")]:
+        danger_bars(ax, real_swing)
+        ax.set_title(years, loc="left", fontsize=15, color=INK, pad=10)
+    top = max(left.get_ylim()[1], right.get_ylim()[1])
+    left.set_ylim(0, top)
+    right.set_ylim(0, top)
     return fig
 
 
@@ -135,9 +164,11 @@ def three_month_pattern(link: pd.Series) -> Figure:
 def main() -> None:
     after_costs = pd.read_csv(REPLAY / "after_costs.csv", index_col="date", parse_dates=True)
     fifths = pd.read_csv(DANGER / "fifths.csv", index_col="fifth")
+    newest = pd.read_csv(DANGER_FINAL / "fifths.csv", index_col="fifth")
     pattern = pd.read_csv(DANGER / "three_month_pattern.csv", index_col="months_before")
     pictures = {"ten_thousand": ten_thousand(after_costs),
                 "danger_2013_2023": danger_staircase(fifths["real_swing"]),
+                "danger_two_periods": danger_two_periods(fifths["real_swing"], newest["real_swing"]),
                 "three_month_pattern": three_month_pattern(pattern["link"])}
     DOCS.mkdir(exist_ok=True)
     for name, fig in pictures.items():

@@ -39,11 +39,28 @@ def test_every_bar_carries_its_number_and_a_bar_below_zero_has_room():
 
 
 def test_the_numbers_on_neighbouring_bars_do_not_touch():
-    fig = CH.three_month_pattern(pd.Series(-0.02, index=range(1, 13)))          # a minus sign takes the most room
-    FigureCanvasAgg(fig).draw()
-    edges = [text.get_window_extent() for text in fig.axes[0].texts]
-    gaps = [right.x0 - left.x1 for left, right in zip(edges, edges[1:])]
-    assert min(gaps) * 72 / fig.dpi > 5                                         # points; a digit is about 8 wide
+    wide = pd.Series(0.44, index=range(1, 6))
+    for fig in (CH.three_month_pattern(pd.Series(-0.02, index=range(1, 13))),   # a minus sign takes the most room
+                CH.danger_two_periods(wide, wide)):
+        FigureCanvasAgg(fig).draw()
+        edges = [text.get_window_extent() for ax in fig.axes for text in ax.texts]
+        gaps = [right.x0 - left.x1 for left, right in zip(edges, edges[1:])]
+        assert min(gaps) * 72 / fig.dpi > 5                                     # points; a digit is about 8 wide
+
+
+def test_two_periods_share_one_scale_and_the_title_follows_the_numbers():
+    before = pd.Series([0.19, 0.22, 0.25, 0.29, 0.40], index=range(1, 6))
+    fig = CH.danger_two_periods(before, 2 * before)
+    left, right = fig.axes
+    assert [text.get_text() for text in left.texts] == ["19%", "22%", "25%", "29%", "40%"]
+    assert [text.get_text() for text in right.texts] == ["38%", "44%", "50%", "58%", "80%"]
+    for taller in (fig, CH.danger_two_periods(2 * before, before)):              # the right half, then the left one
+        scales = [ax.get_ylim() for ax in taller.axes]
+        assert scales[0] == scales[1] and scales[0][0] == 0 and scales[0][1] > 0.80
+    assert [ax.get_title(loc="left") for ax in fig.axes] == ["2013 to 2023", "2024 to November 2026"]
+    assert fig.texts[0].get_text() == "Both times, the feared stocks swung most"
+    changed = CH.danger_two_periods(before, before.replace(0.22, 0.41))         # the second group swung most
+    assert changed.texts[0].get_text() == "The feared stocks did not always swing most"
 
 
 def test_every_third_month_is_orange():
@@ -54,18 +71,27 @@ def test_every_third_month_is_orange():
 
 
 def test_the_pictures_are_drawn_from_the_saved_results(tmp_path, monkeypatch, capsys):
+    for name in ("REPLAY", "DANGER", "DANGER_FINAL"):
+        (tmp_path / name).mkdir()
+        monkeypatch.setattr(CH, name, tmp_path / name)
+    monkeypatch.setattr(CH, "DOCS", tmp_path / "docs")
     days = pd.bdate_range("2013-01-03", "2026-11-30").drop("2024-01-02")
     rng = np.random.default_rng(0)
     after_costs = pd.DataFrame(rng.normal(0.0005, 0.01, (len(days), 6)), index=days, columns=[*CH.LABELS, "RSP"])
-    after_costs.to_csv(tmp_path / "after_costs.csv", index_label="date")
-    pd.DataFrame({"fifth": range(1, 6), "real_swing": 0.2, "big_falls": 0.01}).to_csv(tmp_path / "fifths.csv", index=False)
-    pd.DataFrame({"months_before": range(1, 13), "link": 0.1}).to_csv(tmp_path / "three_month_pattern.csv", index=False)
-    for folder in ("REPLAY", "DANGER"):
-        monkeypatch.setattr(CH, folder, tmp_path)
-    monkeypatch.setattr(CH, "DOCS", tmp_path / "docs")
+    after_costs.to_csv(tmp_path / "REPLAY" / "after_costs.csv", index_label="date")
+    for name, real_swing in {"DANGER": 0.2, "DANGER_FINAL": 0.3}.items():
+        fifths = pd.DataFrame({"fifth": range(1, 6), "real_swing": real_swing, "big_falls": 0.01})
+        fifths.to_csv(tmp_path / name / "fifths.csv", index=False)
+    pattern = pd.DataFrame({"months_before": range(1, 13), "link": 0.1})
+    pattern.to_csv(tmp_path / "DANGER" / "three_month_pattern.csv", index=False)
+    drawn_from, two_periods = [], CH.danger_two_periods
+    monkeypatch.setattr(CH, "danger_two_periods", lambda *both: drawn_from.extend(both) or two_periods(*both))
+
     CH.main()
     drawn = sorted((tmp_path / "docs").iterdir())
-    assert [p.name for p in drawn] == ["danger_2013_2023.png", "ten_thousand.png", "three_month_pattern.png"]
+    assert [p.name for p in drawn] == ["danger_2013_2023.png", "danger_two_periods.png", "ten_thousand.png",
+                                       "three_month_pattern.png"]
     assert all(p.read_bytes().startswith(b"\x89PNG") for p in drawn)
+    assert [set(swing) for swing in drawn_from] == [{0.2}, {0.3}]                # the older years, then the newest
     ridge = 10_000 * (1 + after_costs["Ridge"]).prod()
     assert f"${ridge:,.0f}" in capsys.readouterr().out

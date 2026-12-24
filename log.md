@@ -36,6 +36,6 @@ Quick checks outside this repo, made before the next steps were planned, had alr
 
 ## Holdout
  
-`HOLDOUT_START = "2024-01-01"` is set in `config.py`. `get_prices()` drops every date from then on unless it is called with `final=True`, which only the final check and its replay may do. Experiments 1 and 2 were run before this lock and saw 2024 to October 2026, so the holdout is unseen for the ML model but not for momentum or equal weight.
+`HOLDOUT_START = "2024-01-01"` is set in `config.py`. The price loaders in `data.py` drop every date from then on unless they are called with `final=True`, which only the final check, its replay and `danger.py --final` may do. Experiments 1 and 2 were run before this lock and saw 2024 to October 2026, so the final check was the first look at these years for the ML models, but not for momentum or equal weight. For danger, these years were used once before, for the return models.
 
 The final check ran once on 23 December 2026 from commit `b1f7eb2`, covering 2024-01-03 to 2026-11-30 (results in `results/final_check/`). `final_check.py` refuses to run again. No model, input or setting changes after it; a new idea would be a new numbered experiment, and it could not be tested on unseen years.

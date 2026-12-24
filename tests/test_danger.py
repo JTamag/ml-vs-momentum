@@ -1,5 +1,5 @@
-"""Tests for danger: what a swing is, which days it covers, no peeking, a planted pattern and the
-saved run (made-up prices)."""
+"""Tests for danger: what a swing is, which days it covers, no peeking, a planted pattern, the saved
+run and the one-off final run (made-up prices)."""
 import functools
 import json
 
@@ -28,18 +28,30 @@ def made_up():
                         columns=[f"S{i:02d}" for i in range(60)])
 
 
-def study(prices, members=None, market=None, **exits):
+def study(prices, members=None, market=None, window=WINDOW, **exits):
     volume = pd.DataFrame(1e6, index=prices.index, columns=prices.columns)
     market = prices.mean(axis=1) if market is None else market
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(M, "fit_lgb", functools.partial(M.fit_lgb, rounds=5))                       # quick
-        return DG.study(prices, volume, members, market, **exits, **WINDOW)
+        return DG.study(prices, volume, members, market, **exits, **window)
 
 
 @pytest.fixture(scope="module")
 def planted():
     prices = made_up()
     return prices, study(prices)
+
+
+@pytest.fixture
+def asked(monkeypatch):
+    """Whether each call of a price loader asked for the years from 2024 on."""
+    answers = []
+    for name in ("load_panel", "benchmark_prices"):
+        def loader(*args, load=getattr(DG.D, name), **kwargs):
+            answers.append((load.__name__, kwargs["final"]))
+            return load(*args, **kwargs)
+        monkeypatch.setattr(DG.D, name, loader)
+    return answers
 
 
 # Swings
@@ -144,6 +156,13 @@ def test_changing_later_prices_changes_no_earlier_ranking(planted):
         assert not predictions[~early].equals(after["predictions"][name][~early])
 
 
+def test_a_shorter_period_gives_its_months_the_same_scores(planted):
+    prices, whole = planted                                          # what the final run's rehearsal relies on
+    part = study(prices.loc[:"2012-11-30"], window=dict(first="2011-12-30", last="2012-11-30"))
+    assert (str(part["scores"].index[0].date()), len(part["scores"])) == ("2011-12-30", 10)
+    pd.testing.assert_frame_equal(part["scores"], whole["scores"].loc[part["scores"].index])
+
+
 def test_companies_outside_the_index_change_nothing(planted):
     prices, alone = planted
     outside = prices.iloc[::-1, :20].set_axis(prices.index).add_prefix("OUT")
@@ -201,11 +220,23 @@ def test_the_most_feared_stock_each_december_beside_the_typical_one():
     assert out["real_swing"].iloc[0] == 0.9 and np.isnan(out["real_swing"].iloc[1])
 
 
+def test_the_ten_most_feared_stocks_of_the_last_day_beside_the_typical_one():
+    days = pd.DatetimeIndex(["2020-10-30", "2020-11-30"])
+    names = [f"S{i:02d}" for i in range(13)]
+    predictions = pd.DataFrame([[99.0] + [0.0] * 12, [np.nan, *range(12)]], index=days, columns=names)
+    last_year = pd.DataFrame([[9.0] * 13, [9.0] + [0.01 * i for i in range(12)]], index=days, columns=names)
+    out = DG.next_ten(predictions, last_year)                        # S00 left the index before the last day
+    assert out.index.tolist() == list(range(1, 11)) and out["stock"].tolist() == names[:2:-1]
+    assert out["last_year_swing"].tolist() == pytest.approx([0.01 * i for i in range(11, 1, -1)])
+    assert out["typical_swing"].tolist() == pytest.approx([0.055] * 10)
+
+
 # The experiment
 
-def test_a_run_is_saved_as_a_numbered_experiment_with_nothing_from_2024(member_history, monkeypatch, capsys):
+def test_a_run_is_saved_as_a_numbered_experiment_with_nothing_from_2024(member_history, asked, monkeypatch, capsys):
     monkeypatch.setattr(M, "fit_lgb", functools.partial(M.fit_lgb, rounds=5))                       # quick
     DG.main(["--note", "made-up prices"])
+    assert asked == [("load_panel", False), ("benchmark_prices", False)]
     folder = member_history / "results" / "exp_001_danger"
     assert {p.name for p in folder.iterdir()} == {
         "config_snapshot.json", "output.txt", "stats.csv", "comparison.csv", "monthly_scores.csv",
@@ -232,3 +263,72 @@ def test_a_run_is_saved_as_a_numbered_experiment_with_nothing_from_2024(member_h
     assert feared["name"].notna().all()
     assert pd.read_csv(folder / "fifths.csv")["fifth"].tolist() == [1, 2, 3, 4, 5]
     assert pd.read_csv(folder / "three_month_pattern.csv")["months_before"].tolist() == list(range(1, 13))
+
+
+# The final run and its rehearsal
+
+TABLES = {"config_snapshot.json", "output.txt", "stats.csv", "comparison.csv", "monthly_scores.csv", "fifths.csv",
+          "feared.csv", "three_month_pattern.csv", "next_ten.csv"}
+
+
+def test_the_final_run_covers_the_same_years_as_the_final_check():
+    import final_check as FC
+    assert DG.FINAL == (FC.FIRST, "2026-11-30") and DG.REHEARSAL[0] == FC.REHEARSAL_FIRST
+    assert DG.REHEARSAL[1] < "2024-01-01"
+
+
+def test_the_final_run_is_saved_before_it_is_shown_and_then_refused(final_setup, asked, monkeypatch, capsys):
+    monkeypatch.setattr(DG, "FINAL", ("2023-12-29", "2024-05-31"))   # the made-up prices run to June 2024
+    folder, save_run, shown = final_setup / "results" / "danger_final", DG.E.save_run, []
+
+    def save_and_note_what_was_shown(*args, **kwargs):
+        save_run(*args, **kwargs)
+        shown.append(capsys.readouterr().out)
+
+    monkeypatch.setattr(DG.E, "save_run", save_and_note_what_was_shown)
+    DG.main(["--final"])
+    assert len(shown) == 1 and "0." not in shown[0]                  # no score on the screen until it is saved
+    assert asked == [("load_panel", True), ("benchmark_prices", True)]
+    assert {p.name for p in folder.iterdir()} == TABLES
+    printed, saved = capsys.readouterr().out, (folder / "output.txt").read_text(encoding="utf-8")
+    assert saved in printed and saved.startswith("FINAL RUN, done once. These years were used once before")
+    assert "Period: 2024-01-02 to 2024-05-01, 4 months" in saved
+
+    snapshot = json.loads((folder / "config_snapshot.json").read_text(encoding="utf-8"))
+    assert snapshot["final"] is True and snapshot["data_end"] == snapshot["last_decision"] == "2024-05-31"
+    assert snapshot["retrain_days"] == ["2023-12-29"] and "used once before" in snapshot["known_limitations"][-1]
+    scores = pd.read_csv(folder / "monthly_scores.csv", index_col="decision")
+    assert (scores.index[0], scores.index[-1], len(scores)) == ("2023-12-29", "2024-03-29", 4)
+    ten = pd.read_csv(folder / "next_ten.csv", index_col="place")
+    assert len(ten) == 10 and ten["name"].notna().all()
+    assert "The ten stocks the main model fears most on 2024-05-31" in saved and "not scored" in saved
+    runs = (final_setup / "results" / "runs.csv").read_text(encoding="utf-8")
+    assert runs.count("danger_final,abc1234,False") == 1
+
+    with pytest.raises(SystemExit, match="runs only once"):
+        DG.main(["--final"])
+    assert (final_setup / "results" / "runs.csv").read_text(encoding="utf-8") == runs
+
+
+def test_the_final_run_refuses_uncommitted_changes_before_reading_any_price(final_setup, monkeypatch):
+    monkeypatch.setattr(DG.E, "_git", lambda *args: " M danger.py" if args[0] == "status" else "abc1234")
+    monkeypatch.setattr(DG.D, "load_panel", lambda **kwargs: pytest.fail("prices were read"))
+    with pytest.raises(SystemExit, match="uncommitted changes"):
+        DG.main(["--final"])
+    assert not (final_setup / "results" / "danger_final").exists()
+
+
+def test_the_rehearsal_reads_nothing_from_2024_and_is_not_a_run(final_setup, asked, capsys):
+    DG.main(["--rehearsal"])
+    assert asked == [("load_panel", False), ("benchmark_prices", False)]
+    folder = final_setup / "results" / "danger_final_rehearsal"
+    assert {p.name for p in folder.iterdir()} == TABLES
+    out = capsys.readouterr().out
+    assert "REHEARSAL of the final run" in out and "22 months" in out and "Paste into log.md" not in out
+    snapshot = json.loads((folder / "config_snapshot.json").read_text(encoding="utf-8"))
+    assert snapshot["final"] is False and snapshot["data_end"] == "2023-11-30"
+    assert snapshot["retrain_days"] == ["2021-12-31", "2022-12-30"]
+    assert not (final_setup / "results" / "runs.csv").exists()
+    assert not (final_setup / "results" / "danger_final").exists()
+    with pytest.raises(SystemExit):
+        DG.main(["--final", "--rehearsal"])                          # one or the other

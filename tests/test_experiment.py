@@ -112,3 +112,16 @@ def test_a_table_of_scores_is_saved_as_it_is_without_strategy_settings(sandbox):
     snapshot = json.loads((folder / "config_snapshot.json").read_text(encoding="utf-8"))
     assert not {"lookback_days", "top_n", "delay_days", "cost_bps_per_side"} & set(snapshot)
     assert snapshot["variants"] == ["Ridge (22 inputs)", "Same as last year"]
+
+
+def test_a_final_run_has_its_own_folder_and_a_rehearsal_is_not_logged(sandbox, capsys):
+    scores = pd.DataFrame({"score": [0.5]}, index=["Ridge"])
+    (sandbox / "results").mkdir()
+    (sandbox / "results" / "runs.csv").write_text("id,date,name\n7,2026-12-24,exp_007_danger\n", encoding="utf-8")
+    rehearsal = E.save_run("danger", scores, folder=sandbox / "results" / "rehearsal", log=False)
+    assert (rehearsal / "stats.csv").exists() and "Paste into log.md" not in capsys.readouterr().out
+    final = E.save_run("danger", scores, note="run once", folder=sandbox / "results" / "danger_final")
+    assert json.loads((final / "config_snapshot.json").read_text(encoding="utf-8"))["experiment"] == "danger_final"
+    with open(sandbox / "results" / "runs.csv", newline="", encoding="utf-8") as f:
+        rows = list(csv.reader(f))
+    assert [row[0] for row in rows] == ["id", "7", "8"] and rows[2][2] == "danger_final" and rows[2][-1] == "run once"

@@ -8,7 +8,8 @@ Each saved run folder contains:
     equity.png             the equity curves and drawdowns chart (strategies only)
     other .csv files       any other tables the run passes on
 
-Also logs each experiment to results/runs.csv for trial-counting and auditability.
+Also logs each experiment to results/runs.csv for trial-counting and auditability. A one-off final
+run has a folder of its own, and its rehearsal stays out of runs.csv.
 """
 import csv
 import hashlib
@@ -109,13 +110,15 @@ def save_run(
     comparison: pd.DataFrame | None = None,
     extra: dict | None = None,
     tables: dict[str, pd.DataFrame] | None = None,
+    folder: Path | None = None,
+    log: bool = True,
 ) -> Path:
     RESULTS.mkdir(exist_ok=True)
     strategies = "CAGR" in table            # otherwise a table of scores, with no portfolio or costs
 
     exp_id = _next_id()
     slug = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_") or "run"
-    folder = RESULTS / f"exp_{exp_id:03d}_{slug}"
+    folder = folder or RESULTS / f"exp_{exp_id:03d}_{slug}"
     folder.mkdir(parents=True, exist_ok=True)
 
     commit = _git("rev-parse", "--short", "HEAD")
@@ -184,6 +187,12 @@ def save_run(
     if fig is not None:
         fig.savefig(folder / "equity.png", dpi=130)
 
+    print(f"\nSaved run to {folder.relative_to(C.ROOT)}")
+    if commit is None or dirty:
+        print("Warning: uncommitted changes (or no git repo). Commit before relying on reproducibility.")
+    if not log:
+        return folder
+
     # 6. Append to results/runs.csv
     new_log = not RUNS_LOG.exists()
     with open(RUNS_LOG, "a", newline="", encoding="utf-8") as f:
@@ -191,11 +200,6 @@ def save_run(
         if new_log:
             writer.writerow(["id", "date", "name", "git_commit", "dirty", "data_fingerprint", "note"])
         writer.writerow([exp_id, today, folder.name, commit, dirty, fingerprint, note])
-
-    rel_folder = folder.relative_to(C.ROOT)
-    print(f"\nSaved run to {rel_folder}")
-    if commit is None or dirty:
-        print("Warning: uncommitted changes (or no git repo). Commit before relying on reproducibility.")
 
     key_res = _format_key_result(table)
     print("\nPaste into log.md:")

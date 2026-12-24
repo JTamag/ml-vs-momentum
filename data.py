@@ -180,7 +180,7 @@ class TiingoBudgetUsed(Exception):
 # The 40-stock file
 
 def _before_holdout(prices: pd.DataFrame, final: bool) -> pd.DataFrame:
-    """Drop every date from HOLDOUT_START on, unless this is the final check or its replay."""
+    """Drop every date from HOLDOUT_START on, unless this is a one-off final run or the replay."""
     if final:
         return prices
     return prices.loc[prices.index < pd.Timestamp(HOLDOUT_START)]
