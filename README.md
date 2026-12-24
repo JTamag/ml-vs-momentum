@@ -109,9 +109,10 @@ Checks on the data:
 - **Cash:** the Sharpe ratio uses daily returns minus the Treasury bill rate in Kenneth French's
   daily factors. The saved tables of experiments 1 to 5 and the final check do not subtract it.
   The tables above do: they are the same runs, rebuilt exactly, from `results/replay/`.
-- **Experiments tried:** six runs in total, all in `results/runs.csv` and `log.md`. They cover
+- **Experiments tried:** seven runs in total, all in `results/runs.csv` and `log.md`. They cover
   five strategy versions (momentum on the 40 stocks, the same with a trend filter, momentum on
-  the index members, ridge and LightGBM) and the final check.
+  the index members, ridge and LightGBM), the final check, and the danger rankings, which are
+  not a strategy.
 
 ## Reproduce it
 
@@ -188,7 +189,8 @@ GitHub Actions runs them on every push.
 - `experiment.py`   experiment tracking and snapshot saving
 - `log.md`          every idea tried, its result and whether it was kept
 - `results/`        saved runs, `runs.csv`, the final check and the replay's daily results
-- `docs/`           the coverage chart and what $10,000 became with each strategy
+- `docs/`           the coverage chart and the pictures from `charts.py`: what $10,000 became with each
+                    strategy, how much the stocks in each danger group swung, and the three-month pattern
 
 ## Known limitations
 - 49 of 890 member companies have no free price data, mostly ones that left in 2008-2010

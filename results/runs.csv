@@ -5,3 +5,4 @@ id,date,name,git_commit,dirty,data_fingerprint,note
 4,2026-12-23,exp_004_ridge,2c757f8,False,7750f3d40b40,"ridge (penalty 1.0) through the walk-forward test, top 50, 2013-2023"
 5,2026-12-23,exp_005_lightgbm,0d809d4,False,7750f3d40b40,"LightGBM (6 combinations chosen yearly, 5 seeds) through the walk-forward test, top 50, 2013-2023"
 6,2026-12-23,final_check,b1f7eb2,False,7750f3d40b40,"final check, every strategy, 2024-01-03 to 2026-11-30, run once"
+7,2026-12-24,exp_007_danger,8c95ca2,False,7750f3d40b40,"danger: next month's swing ranked by ridge with 22 inputs, 2013-2023"
