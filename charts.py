@@ -100,14 +100,14 @@ def bars(ax, heights: pd.Series, colors, number: str) -> None:
     ax.bar(places, heights, width=0.76, color=colors)
     ax.axhline(0, color=AXIS, lw=1, clip_on=False)
     ax.spines["bottom"].set_visible(False)
-    size = 15 if len(heights) < 8 else 13
+    size = 15 if len(heights) < 8 else 12
     for place, height in zip(places, heights):
         up = height >= 0
         ax.annotate(number.format(height), (place, height), (0, 5 if up else -5), textcoords="offset points",
                     ha="center", va="bottom" if up else "top", fontsize=size, fontweight="bold", color=INK)
     low, high = min(0, heights.min()), max(0, heights.max())
     room = 0.12 * (high - low)                                  # for the numbers beyond the bars
-    ax.set(yticks=[], ylim=(low - room * (low < 0), high + room))
+    ax.set(yticks=[], ylim=(low - room * (low < 0), high + room), xlim=(-0.5, len(heights) - 0.5))
     ax.set_xticks(places, heights.index)
 
 

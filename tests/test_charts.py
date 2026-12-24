@@ -3,6 +3,7 @@ import matplotlib.colors
 import numpy as np
 import pandas as pd
 import pytest
+from matplotlib.backends.backend_agg import FigureCanvasAgg
 
 import charts as CH
 
@@ -35,6 +36,14 @@ def test_every_bar_carries_its_number_and_a_bar_below_zero_has_room():
     fig = CH.three_month_pattern(link)
     assert numbers_on(fig)[:4] == ["0.20", "-0.10", "0.30", "0.00"]
     assert fig.axes[0].get_ylim()[0] < -0.1 and fig.axes[0].get_ylim()[1] > 0.3
+
+
+def test_the_numbers_on_neighbouring_bars_do_not_touch():
+    fig = CH.three_month_pattern(pd.Series(-0.02, index=range(1, 13)))          # a minus sign takes the most room
+    FigureCanvasAgg(fig).draw()
+    edges = [text.get_window_extent() for text in fig.axes[0].texts]
+    gaps = [right.x0 - left.x1 for left, right in zip(edges, edges[1:])]
+    assert min(gaps) * 72 / fig.dpi > 5                                         # points; a digit is about 8 wide
 
 
 def test_every_third_month_is_orange():
