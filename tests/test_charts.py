@@ -1,4 +1,5 @@
 """Tests for the pictures: the amounts they show and where the labels go (made-up returns)."""
+import matplotlib.colors
 import numpy as np
 import pandas as pd
 import pytest
@@ -23,14 +24,39 @@ def test_labels_that_would_overlap_are_pushed_apart_equally():
     assert np.diff(crowded) == pytest.approx([10, 10, 10]) and np.mean(crowded) == pytest.approx(2.5)
 
 
-def test_the_pictures_are_drawn_from_the_saved_replay(tmp_path, monkeypatch, capsys):
+def numbers_on(fig):
+    return [text.get_text() for text in fig.axes[0].texts]
+
+
+def test_every_bar_carries_its_number_and_a_bar_below_zero_has_room():
+    fig = CH.danger_staircase(pd.Series([0.191, 0.222, 0.249, 0.294, 0.388], index=range(1, 6)))
+    assert numbers_on(fig) == ["19%", "22%", "25%", "29%", "39%"]
+    link = pd.Series([0.2, -0.1, 0.3, 0.0, 0.1, 0.25] * 2, index=range(1, 13))
+    fig = CH.three_month_pattern(link)
+    assert numbers_on(fig)[:4] == ["0.20", "-0.10", "0.30", "0.00"]
+    assert fig.axes[0].get_ylim()[0] < -0.1 and fig.axes[0].get_ylim()[1] > 0.3
+
+
+def test_every_third_month_is_orange():
+    fig = CH.three_month_pattern(pd.Series(0.1, index=range(1, 13)))
+    colors = [matplotlib.colors.to_hex(bar.get_facecolor()) for bar in fig.axes[0].patches]
+    assert [month for month, color in enumerate(colors, 1) if color == CH.ORANGE] == [3, 6, 9, 12]
+    assert set(colors) == {CH.ORANGE, CH.GREY}
+
+
+def test_the_pictures_are_drawn_from_the_saved_results(tmp_path, monkeypatch, capsys):
     days = pd.bdate_range("2013-01-03", "2026-11-30").drop("2024-01-02")
     rng = np.random.default_rng(0)
     after_costs = pd.DataFrame(rng.normal(0.0005, 0.01, (len(days), 6)), index=days, columns=[*CH.LABELS, "RSP"])
     after_costs.to_csv(tmp_path / "after_costs.csv", index_label="date")
-    monkeypatch.setattr(CH, "REPLAY", tmp_path)
+    pd.DataFrame({"fifth": range(1, 6), "real_swing": 0.2, "big_falls": 0.01}).to_csv(tmp_path / "fifths.csv", index=False)
+    pd.DataFrame({"months_before": range(1, 13), "link": 0.1}).to_csv(tmp_path / "three_month_pattern.csv", index=False)
+    for folder in ("REPLAY", "DANGER"):
+        monkeypatch.setattr(CH, folder, tmp_path)
     monkeypatch.setattr(CH, "DOCS", tmp_path / "docs")
     CH.main()
-    assert (tmp_path / "docs" / "ten_thousand.png").read_bytes().startswith(b"\x89PNG")
+    drawn = sorted((tmp_path / "docs").iterdir())
+    assert [p.name for p in drawn] == ["danger_2013_2023.png", "ten_thousand.png", "three_month_pattern.png"]
+    assert all(p.read_bytes().startswith(b"\x89PNG") for p in drawn)
     ridge = 10_000 * (1 + after_costs["Ridge"]).prod()
     assert f"${ridge:,.0f}" in capsys.readouterr().out

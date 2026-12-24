@@ -1,10 +1,10 @@
 """Draws the pictures in docs/ from the saved results, all in one style.
 
 Every picture has one message, written as its title in plain words, on a white background with no
-grid and with text that is large enough for a phone. The models are blue and what they are
-compared with is grey.
+grid and with text that is large enough for a phone. Blue is for picking winners, orange for danger
+and grey for the rest.
 
-Run: python charts.py       reads results/replay/ (from python replay.py); needs no prices or keys
+Run: python charts.py       reads the results saved by replay.py and danger.py; needs no prices or keys
 """
 from __future__ import annotations
 
@@ -13,10 +13,11 @@ from matplotlib.figure import Figure
 
 import config as C
 
-BLUE, GREY = "#257de0", "#8c8c8c"
+BLUE, ORANGE, GREY = "#257de0", "#f47230", "#8c8c8c"
 INK, SOFT_INK, AXIS = "#191919", "#666666", "#c2c2c2"       # main text, other text, axis lines
 DOCS = C.ROOT / "docs"
 REPLAY = C.ROOT / "results" / "replay"
+DANGER = C.ROOT / "results" / "exp_007_danger"
 
 START_MONEY = 10_000
 FINAL_CHECK = pd.Timestamp("2024-01-02")                     # the day between the two runs
@@ -93,12 +94,56 @@ def ten_thousand(after_costs: pd.DataFrame) -> Figure:
     return fig
 
 
+def bars(ax, heights: pd.Series, colors, number: str) -> None:
+    """One bar for each entry of heights: its name below, its number on it, and so no scale."""
+    places = range(len(heights))
+    ax.bar(places, heights, width=0.76, color=colors)
+    ax.axhline(0, color=AXIS, lw=1, clip_on=False)
+    ax.spines["bottom"].set_visible(False)
+    size = 15 if len(heights) < 8 else 13
+    for place, height in zip(places, heights):
+        up = height >= 0
+        ax.annotate(number.format(height), (place, height), (0, 5 if up else -5), textcoords="offset points",
+                    ha="center", va="bottom" if up else "top", fontsize=size, fontweight="bold", color=INK)
+    low, high = min(0, heights.min()), max(0, heights.max())
+    room = 0.12 * (high - low)                                  # for the numbers beyond the bars
+    ax.set(yticks=[], ylim=(low - room * (low < 0), high + room))
+    ax.set_xticks(places, heights.index)
+
+
+def danger_staircase(real_swing: pd.Series) -> Figure:
+    """How much the stocks in each fifth of the model's ranking really swung, on average."""
+    fig, ax = new_chart("The stocks the model feared swung most",
+                        "How much prices really swung in the next month, as a yearly\n"
+                        "rate, S&P 500 stocks in five equal groups, 2013 to 2023",
+                        box=(0.03, 0.13, 0.94, 0.62))
+    bars(ax, real_swing.set_axis(["Least\nfeared", "", "", "", "Most\nfeared"]), ORANGE, "{:.0%}")
+    return fig
+
+
+def three_month_pattern(link: pd.Series) -> Figure:
+    """How well the swing of each of the last 12 months goes with next month's."""
+    fig, ax = new_chart("Stocks swing again every third month",
+                        "How much each past month tells about next month's swing,\n"
+                        "beyond the stock's usual swing (0 = nothing), 2013 to 2023",
+                        box=(0.03, 0.15, 0.94, 0.60))
+    bars(ax, link, [ORANGE if month % 3 == 0 else GREY for month in link.index], "{:.2f}")
+    ax.set_xlabel("Months before", fontsize=14, color=SOFT_INK, labelpad=6)
+    return fig
+
+
 def main() -> None:
     after_costs = pd.read_csv(REPLAY / "after_costs.csv", index_col="date", parse_dates=True)
+    fifths = pd.read_csv(DANGER / "fifths.csv", index_col="fifth")
+    pattern = pd.read_csv(DANGER / "three_month_pattern.csv", index_col="months_before")
+    pictures = {"ten_thousand": ten_thousand(after_costs),
+                "danger_2013_2023": danger_staircase(fifths["real_swing"]),
+                "three_month_pattern": three_month_pattern(pattern["link"])}
     DOCS.mkdir(exist_ok=True)
-    ten_thousand(after_costs).savefig(DOCS / "ten_thousand.png", dpi=200)
+    for name, fig in pictures.items():
+        fig.savefig(DOCS / f"{name}.png", dpi=200)
     print(growth(after_costs).iloc[-1].map("${:,.0f}".format).to_string())
-    print(f"Drew {DOCS / 'ten_thousand.png'}")
+    print(f"Drew {', '.join(pictures)} in {DOCS}")
 
 
 if __name__ == "__main__":

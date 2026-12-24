@@ -98,3 +98,17 @@ def test_each_days_table_is_worked_out_once_and_cannot_be_changed_from_outside(m
     first.loc["A"] = 99.0                                              # only the caller's copy changes
     monkeypatch.setattr(feats, "raw_table", None)                      # working it out again would fail
     pd.testing.assert_frame_equal(feats(LAST), expected)
+
+
+def test_extra_inputs_come_after_the_ten_and_are_ranked_the_same_way():
+    rng = np.random.default_rng(5)
+    prices = pd.DataFrame(100 * np.cumprod(1 + rng.normal(0, 0.02, (len(DAYS), 4)), axis=0),
+                          index=DAYS, columns=list("ABCD"))
+    allowed = pd.DataFrame(True, index=[LAST], columns=prices.columns)
+    allowed["A"] = False
+    more = {"swing": pd.DataFrame([[9.0, 3.0, 1.0, np.nan]], index=[LAST], columns=prices.columns)}
+    args = prices, prices * 1e4, prices.mean(axis=1), allowed
+    table = F.Features(*args, extra=more)(LAST)
+    assert list(table.columns) == [*F.INPUTS, "swing"]
+    assert table["swing"].to_dict() == {"B": 0.5, "C": -0.5, "D": 0.0}
+    pd.testing.assert_frame_equal(table[F.INPUTS], F.Features(*args)(LAST))        # the ten do not change

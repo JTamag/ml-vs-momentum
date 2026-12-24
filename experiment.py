@@ -2,10 +2,11 @@
 
 Each saved run folder contains:
     config_snapshot.json   full parameters, git commit, and data fingerprint
-    stats.csv              standardized performance metrics table
+    stats.csv              standardized performance metrics table (for danger.py, the scores)
     comparison.csv         differences against the benchmarks, with 90% ranges (inference.py)
     output.txt             text report printed to console
-    equity.png             the equity curves and drawdowns chart
+    equity.png             the equity curves and drawdowns chart (strategies only)
+    other .csv files       any other tables the run passes on
 
 Also logs each experiment to results/runs.csv for trial-counting and auditability.
 """
@@ -107,8 +108,10 @@ def save_run(
     data_dates: tuple | None = None,
     comparison: pd.DataFrame | None = None,
     extra: dict | None = None,
+    tables: dict[str, pd.DataFrame] | None = None,
 ) -> Path:
     RESULTS.mkdir(exist_ok=True)
+    strategies = "CAGR" in table            # otherwise a table of scores, with no portfolio or costs
 
     exp_id = _next_id()
     slug = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_") or "run"
@@ -135,12 +138,14 @@ def save_run(
         "benchmark": C.BENCHMARK,
         "universe": "S&P 500 members of each day, including companies that left (fja05680/sp500)",
         "membership_commit": MEMBERSHIP_COMMIT,
-        "lookback_days": C.LOOKBACK,
-        "skip_days": C.SKIP,
-        "top_n": C.TOP_N,
-        "rebalance": "month-end",
-        "delay_days": C.DELAY,
-        "cost_bps_per_side": C.COST_BPS_PER_SIDE,
+        **({
+            "lookback_days": C.LOOKBACK,
+            "skip_days": C.SKIP,
+            "top_n": C.TOP_N,
+            "rebalance": "month-end",
+            "delay_days": C.DELAY,
+            "cost_bps_per_side": C.COST_BPS_PER_SIDE,
+        } if strategies else {}),
         "known_limitations": [
             "49 of 890 index companies have no free price data, mostly ones that left in 2008-2010",
             "one flat cost per side for every stock and day; no taxes",
@@ -159,9 +164,13 @@ def save_run(
         json.dumps(config_dict, indent=2), encoding="utf-8"
     )
 
-    # 2. stats.csv (exact matching schema & precision)
-    df_stats = _format_stats_csv(table)
-    df_stats.to_csv(folder / "stats.csv", index=False)
+    # 2. stats.csv (exact matching schema & precision for strategies) and any other tables
+    if strategies:
+        _format_stats_csv(table).to_csv(folder / "stats.csv", index=False)
+    else:
+        table.to_csv(folder / "stats.csv", float_format="%.8g")
+    for file, data in (tables or {}).items():
+        data.to_csv(folder / f"{file}.csv", float_format="%.8g")
 
     # 3. comparison.csv: differences against the benchmarks, with their 90% ranges
     if comparison is not None:

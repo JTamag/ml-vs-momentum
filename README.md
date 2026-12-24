@@ -138,14 +138,15 @@ python walkforward.py --model lightgbm --save lightgbm   # experiment 5
 python final_check.py --rehearsal                   # the final check's code on 2022-2023
 python final_check.py                               # once; refuses if results/final_check/ exists
 python replay.py                                    # keeps the daily results of those four runs
-python charts.py                                    # draws docs/ten_thousand.png from them
+python danger.py                                    # experiment 7: which stocks will swing the most next month
+python charts.py                                    # draws the pictures in docs/ from the saved results
 ```
 
 Each saved run writes `results/exp_NNN_<name>/`: the printed report, the statistics, the
-ranges, an equity chart and a snapshot of every setting, with the git commit and a fingerprint
-of the price files. Free sources revise their prices from time to time, so a new download may
-differ slightly from ours; compare its fingerprint with the one in each snapshot. The price
-files themselves are not in this repo, because Tiingo's free data may not be shared. `replay.py`
+ranges, an equity chart (for strategies) and a snapshot of every setting, with the git commit and
+a fingerprint of the price files. Free sources revise their prices from time to time, so a new
+download may differ slightly from ours; compare its fingerprint with the one in each snapshot. The
+price files themselves are not in this repo, because Tiingo's free data may not be shared. `replay.py`
 runs only on our price files: it rebuilds those four runs, checks that every line of their saved
 tables comes out the same, and then keeps their daily results in `results/replay/`.
 
@@ -159,7 +160,8 @@ code gives exactly the backtest's returns. `python explore.py` plots the 40-stoc
 
 The tests run on made-up prices, with no download. They cover the signals, the execution
 delay, costs, drifting weights, companies that leave, the ranges, the inputs, the walk-forward
-gap and leak tests, both models, the report, the final check's one-run rule, and the replay.
+gap and leak tests, both models, the report, the final check's one-run rule, the replay, and the
+danger rankings.
 GitHub Actions runs them on every push.
 
 ## Files
@@ -170,7 +172,7 @@ GitHub Actions runs them on every push.
 - `reference/`      membership files from [fja05680/sp500](https://github.com/fja05680/sp500) (MIT) and `symbols.csv`
 - `explore.py`      distribution, volatility, autocorrelation (40 stocks)
 - `baseline.py`     monthly top-N momentum and the backtest (drift, costs, companies that leave)
-- `inference.py`    90% ranges for differences between strategies (block bootstrap)
+- `inference.py`    90% ranges for differences between strategies and for monthly averages (block bootstrap)
 - `features.py`     the model's ten inputs, ranked each day
 - `model.py`        the models that rank stocks: ridge (a weighted sum of the inputs) and LightGBM (many small decision trees)
 - `report.py`       a model's report: rank correlation, fifths, costs, without the best stock, 90% ranges, verdict
@@ -180,6 +182,8 @@ GitHub Actions runs them on every push.
                     refuses a second run, and only it and its replay read prices from 2024 on
 - `replay.py`       rebuilds experiments 3 to 5 and the final check exactly, to keep their daily
                     results, picks and scores, and the same tables with cash subtracted
+- `danger.py`       which stocks will swing the most next month: ridge and LightGBM against two simple
+                    guesses, through the same walk-forward test
 - `charts.py`       draws the pictures from the saved results, all in one style (no prices needed)
 - `experiment.py`   experiment tracking and snapshot saving
 - `log.md`          every idea tried, its result and whether it was kept

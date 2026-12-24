@@ -2,7 +2,8 @@
 
 ic_summary()    how well the scores ranked next month's results: the average monthly rank
                 correlation, the share of months above zero and its t-statistic
-fifth_weights() each month, the stocks split into five groups by score, each equally weighted
+fifth_of()      the stocks of one month split into five groups by score
+fifth_weights() the same groups every month as portfolios, each equally weighted
 model_report()  everything for one model's predictions: rank correlation, fifths before costs,
                 the top 50 after costs of 10, 20 and 40 bps, the top 50 without the stock that
                 added the most, and 90% ranges against equal weight and momentum
@@ -30,6 +31,11 @@ def ic_summary(scores: pd.Series) -> pd.Series:
                       "t_stat": s.mean() / sd * np.sqrt(n) if n > 1 and sd > 0 else np.nan})
 
 
+def fifth_of(scores: pd.Series, groups: int = GROUPS) -> pd.Series:
+    """Each stock's group: 0 for the lowest scores up to groups - 1, all of equal size."""
+    return ((scores.rank(method="first") - 1) * groups // len(scores)).astype(int)
+
+
 def fifth_weights(predictions: pd.DataFrame, allowed: pd.DataFrame, index: pd.DatetimeIndex,
                   groups: int = GROUPS) -> list[pd.DataFrame]:
     """One weight table per group, lowest scores first. On each decision day the allowed stocks
@@ -38,7 +44,7 @@ def fifth_weights(predictions: pd.DataFrame, allowed: pd.DataFrame, index: pd.Da
     for d in predictions.index:
         ok = allowed.loc[d].reindex(predictions.columns, fill_value=False).astype(bool)
         scores = predictions.loc[d][ok].dropna()
-        group = ((scores.rank(method="first") - 1) * groups // len(scores)).astype(int)
+        group = fifth_of(scores, groups)
         for g in range(groups):
             names = group.index[group == g]
             out[g].loc[d] = 0.0

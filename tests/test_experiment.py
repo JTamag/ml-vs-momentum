@@ -99,3 +99,16 @@ def test_save_run_writes_snapshot_stats_and_log(sandbox, table, capsys):
     assert [r[0] for r in rows[1:]] == ["1", "2"]
     assert rows[1][5] == expected_fp
     assert "uncommitted changes" in capsys.readouterr().out
+
+
+def test_a_table_of_scores_is_saved_as_it_is_without_strategy_settings(sandbox):
+    scores = pd.DataFrame({"months": [131.0, 131.0], "score": [0.123456789, 0.5]},
+                          index=pd.Index(["Ridge (22 inputs)", "Same as last year"], name="ranking"))
+    fifths = pd.DataFrame({"real_swing": [0.2, 0.4]}, index=pd.Index([1, 2], name="fifth"))
+    folder = E.save_run("danger", scores, tables={"fifths": fifths})
+    assert (folder / "stats.csv").read_text().splitlines() == [
+        "ranking,months,score", "Ridge (22 inputs),131,0.12345679", "Same as last year,131,0.5"]
+    assert (folder / "fifths.csv").read_text().splitlines() == ["fifth,real_swing", "1,0.2", "2,0.4"]
+    snapshot = json.loads((folder / "config_snapshot.json").read_text(encoding="utf-8"))
+    assert not {"lookback_days", "top_n", "delay_days", "cost_bps_per_side"} & set(snapshot)
+    assert snapshot["variants"] == ["Ridge (22 inputs)", "Same as last year"]

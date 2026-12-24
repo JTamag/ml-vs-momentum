@@ -1,10 +1,12 @@
-"""How sure is a difference between two strategies? 90% ranges by circular block bootstrap.
+"""How sure is a difference? 90% ranges by circular block bootstrap.
 
 Daily returns are resampled in blocks of BLOCK_DAYS consecutive trading days (wrapping
 around the end), RESAMPLES times, with numpy.random.default_rng(SEED). Both strategies
 use the same resampled days, so the range is for their difference, not for each one.
 A range fully above zero means the first strategy did better in at least 95% of the
 resamples; a range that includes zero is no evidence either way.
+
+mean_range() does the same for the average of a monthly number, with blocks of months.
 """
 from __future__ import annotations
 
@@ -29,6 +31,14 @@ def resampled_days(starts: np.ndarray, n: int, block: int = BLOCK_DAYS) -> np.nd
     """Day positions for each resample: blocks of consecutive days, wrapping around, cut to n."""
     days = (starts[:, :, None] + np.arange(block)) % n
     return days.reshape(len(starts), -1)[:, :n]
+
+
+def mean_range(monthly: pd.Series, block: int, resamples: int = RESAMPLES,
+               seed: int = SEED) -> tuple[float, float, float]:
+    """The average of a monthly number and the two ends of its 90% range (block: in months)."""
+    x = monthly.to_numpy()
+    averages = x[resampled_days(block_starts(len(x), block, resamples, seed), len(x), block)].mean(axis=1)
+    return float(x.mean()), float(np.percentile(averages, LOW)), float(np.percentile(averages, HIGH))
 
 
 def over_cash(daily: pd.Series, cash: pd.Series | None) -> pd.Series:

@@ -81,3 +81,15 @@ def test_a_day_without_a_cash_rate_is_an_error():
     r = daily(15)
     with pytest.raises(ValueError, match="no cash rate for 1 of the 600 days"):
         I.over_cash(r, pd.Series(0.0001, index=r.index[1:]))
+
+
+def test_the_range_of_a_monthly_average():
+    rng = np.random.default_rng(16)
+    months = pd.Series(rng.normal(0.05, 0.1, 131))
+    average, low, high = I.mean_range(months, block=6)
+    assert average == pytest.approx(months.mean())
+    by_hand = 1.645 * months.std() / np.sqrt(131)                    # months that are unrelated: the usual formula
+    assert average - low == pytest.approx(by_hand, rel=0.15) and high - average == pytest.approx(by_hand, rel=0.15)
+    assert I.mean_range(months, block=6) == (average, low, high)     # the same seed, the same range
+    runs = pd.Series(np.repeat(rng.normal(0, 0.1, 22), 6))           # six equal months in a row
+    assert np.ptp(I.mean_range(runs, block=6)[1:]) > 1.5 * np.ptp(I.mean_range(runs, block=1)[1:])

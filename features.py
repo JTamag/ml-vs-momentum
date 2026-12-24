@@ -69,19 +69,21 @@ class Features:
     """features(d): the eligible stocks of decision day d, one column per input, ranked and scaled.
 
     Built once for all decision days. Each day's table is kept the first time it is asked for,
-    because the walk-forward test needs the same months again at every retraining.
+    because the walk-forward test needs the same months again at every retraining. extra adds more
+    raw inputs, {name: decision days x stocks}, after the ten; danger.py adds past swings.
     """
 
     def __init__(self, prices: pd.DataFrame, dollar_volume: pd.DataFrame, market: pd.Series,
-                 allowed: pd.DataFrame):
+                 allowed: pd.DataFrame, extra: dict | None = None):
         self.allowed = allowed.astype(bool)
-        self.raw = raw_inputs(prices, dollar_volume, market, allowed.index)
+        raw = raw_inputs(prices, dollar_volume, market, allowed.index)
+        self.raw = {**{k: raw[k] for k in INPUTS}, **(extra or {})}
         self.ranked = {}                    # day -> its finished table
 
     def raw_table(self, d) -> pd.DataFrame:
         """The raw (unranked) inputs of day d's eligible stocks."""
         stocks = self.allowed.columns[self.allowed.loc[d].to_numpy()]
-        return pd.DataFrame({k: v.loc[d, stocks] for k, v in self.raw.items()})[INPUTS]
+        return pd.DataFrame({k: v.loc[d, stocks] for k, v in self.raw.items()})
 
     def __call__(self, d) -> pd.DataFrame:
         if d not in self.ranked:
