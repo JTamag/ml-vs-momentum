@@ -112,7 +112,10 @@ def save_run(
     tables: dict[str, pd.DataFrame] | None = None,
     folder: Path | None = None,
     log: bool = True,
+    fingerprint: str | None = None,
 ) -> Path:
+    """Save one run. extra replaces or adds settings in the snapshot. fingerprint is that of the data
+    behind the run, by default the S&P 500 price files."""
     RESULTS.mkdir(exist_ok=True)
     strategies = "CAGR" in table            # otherwise a table of scores, with no portfolio or costs
 
@@ -124,7 +127,7 @@ def save_run(
     commit = _git("rev-parse", "--short", "HEAD")
     dirty = bool(_git("status", "--porcelain", "--untracked-files=no"))
     today = date.today().isoformat()
-    fingerprint = _data_fingerprint()
+    fingerprint = fingerprint or _data_fingerprint()
 
     # Determine data dates
     data_start = str(data_dates[0].date()) if data_dates else C.START

@@ -43,3 +43,5 @@ Quick checks outside this repo, made before the next steps were planned, had alr
 The final check ran once on 23 December 2026 from commit `b1f7eb2`, covering 2024-01-03 to 2026-11-30 (results in `results/final_check/`). `final_check.py` refuses to run again. No model, input or setting changes after it; a new idea would be a new numbered experiment, and it could not be tested on unseen years.
 
 The final run for danger ran once on 24 December 2026 from commit `f1b1b44`, on the same years (results in `results/danger_final/`). `danger.py --final` refuses to run again.
+
+The industry groups have a lock of their own. Their file was downloaded once, on 25 December 2026, and runs to 30 October 2026, but `load_groups()` in `industries.py` returns nothing after 31 January 2000 unless it is called with `final=True`. No script does that yet: those years are for one final run (step 4b).

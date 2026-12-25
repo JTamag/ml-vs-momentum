@@ -101,6 +101,14 @@ def test_save_run_writes_snapshot_stats_and_log(sandbox, table, capsys):
     assert "uncommitted changes" in capsys.readouterr().out
 
 
+def test_a_run_on_other_data_saves_the_fingerprint_of_those_data(sandbox, table, monkeypatch):
+    monkeypatch.setattr(E, "_data_fingerprint", lambda: "price files")
+    folders = [E.save_run("stocks", table), E.save_run("industries", table, fingerprint="other data")]
+    saved = [json.loads((f / "config_snapshot.json").read_text(encoding="utf-8"))["data_fingerprint"] for f in folders]
+    assert saved == ["price files", "other data"]
+    assert pd.read_csv(sandbox / "results" / "runs.csv")["data_fingerprint"].tolist() == saved
+
+
 def test_a_table_of_scores_is_saved_as_it_is_without_strategy_settings(sandbox):
     scores = pd.DataFrame({"months": [131.0, 131.0], "score": [0.123456789, 0.5]},
                           index=pd.Index(["Ridge (22 inputs)", "Same as last year"], name="ranking"))

@@ -235,25 +235,26 @@ MOMENTUM = "Momentum (with costs)"
 EQUAL_WEIGHT = "Equal weight (with costs)"
 
 
-def simple_strategies(adj: pd.DataFrame, members: pd.DataFrame, benchmark: pd.Series,
+def simple_strategies(adj: pd.DataFrame, members: pd.DataFrame | None, benchmark: pd.Series,
                       rsp: pd.Series | None = None, last_day: dict | None = None, bankrupt=(),
-                      first_decision: str | None = None) -> dict[str, pd.DataFrame]:
+                      first_decision: str | None = None, top_n: int | None = None) -> dict[str, pd.DataFrame]:
     """Momentum, equal weight, SPY and RSP, on the index members of each day: each one's daily
     returns before and after costs, and its turnover.
 
     Every strategy goes through the same backtest and costs. With first_decision, no decision
     is taken before that day, every strategy starts in cash, and the days start with the
-    first one the new positions earn (first_decision + DELAY rows). The trend filter was
-    rejected in experiment 2 and is not run.
+    first one the new positions earn (first_decision + DELAY rows). Momentum holds top_n
+    stocks, by default TOP_N. The trend filter was rejected in experiment 2 and is not run.
     """
     universe = list(adj.columns)
+    top_n = C.TOP_N if top_n is None else top_n
     prices = adj.copy()
     prices[C.BENCHMARK] = benchmark.reindex(adj.index)
     if rsp is not None:
         prices["RSP"] = rsp.reindex(adj.index)
     exits = {"last_day": last_day, "bankrupt": bankrupt}
 
-    W_mom = target_weights(prices, universe, C.TOP_N, C.LOOKBACK, C.SKIP, members=members)
+    W_mom = target_weights(prices, universe, top_n, C.LOOKBACK, C.SKIP, members=members)
     W_equal = equal_weights(prices, universe, members)
     if first_decision is not None:
         decision = month_end_dates(prices.index)[month_end_dates(prices.index) <= pd.Timestamp(first_decision)][-1]
@@ -271,11 +272,11 @@ def simple_strategies(adj: pd.DataFrame, members: pd.DataFrame, benchmark: pd.Se
     return {k: bt.loc[start:] for k, bt in out.items()}
 
 
-def run(adj: pd.DataFrame, members: pd.DataFrame, benchmark: pd.Series, rsp: pd.Series | None = None,
+def run(adj: pd.DataFrame, members: pd.DataFrame | None, benchmark: pd.Series, rsp: pd.Series | None = None,
         last_day: dict | None = None, bankrupt=(), first_decision: str | None = None,
-        cash: pd.Series | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+        cash: pd.Series | None = None, top_n: int | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """The simple strategies' daily returns and their table of statistics (cash as in perf_stats)."""
-    results = simple_strategies(adj, members, benchmark, rsp, last_day, bankrupt, first_decision)
+    results = simple_strategies(adj, members, benchmark, rsp, last_day, bankrupt, first_decision, top_n)
     columns = {"Momentum (no costs)": (results[MOMENTUM], "gross"),
                **{k: (bt, "net") for k, bt in results.items()}}
     daily = pd.DataFrame({k: bt[col] for k, (bt, col) in columns.items()})

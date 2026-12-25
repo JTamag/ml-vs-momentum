@@ -4,8 +4,8 @@ Every picture has one message, written as its title in plain words, on a white b
 grid and with text that is large enough for a phone. Blue is for picking winners, orange for danger
 and grey for the rest.
 
-Run: python charts.py       reads the results saved by replay.py, danger.py and explain.py; needs no
-                            prices or keys
+Run: python charts.py       reads the results saved by replay.py, danger.py, explain.py and industries.py;
+                            needs no prices or keys
 """
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ REPLAY = C.ROOT / "results" / "replay"
 DANGER = C.ROOT / "results" / "exp_007_danger"
 DANGER_FINAL = C.ROOT / "results" / "danger_final"
 EXPLAIN = C.ROOT / "results" / "explain"
+INDUSTRIES = C.ROOT / "results" / "exp_009_industries"
 
 START_MONEY = 10_000
 FINAL_CHECK = pd.Timestamp("2024-01-02")                     # the day between the two runs
@@ -256,6 +257,18 @@ def what_ridge_learned(weights: pd.DataFrame) -> Figure:
     return fig
 
 
+def winners_staircase(yearly_return: pd.Series) -> Figure:
+    """What the industry groups in each fifth of ridge's ranking earned a year. The title follows the numbers:
+    ridge's favourites rose most only if the last fifth earned more than every other one."""
+    favourites_won = yearly_return.idxmax() == yearly_return.index[-1]
+    fig, ax = new_chart("The industries ridge liked most rose most" if favourites_won else
+                        "Ridge's favourite industries did not rise most",
+                        "What US industries earned a year before trading costs, ranked by\n"
+                        "ridge every month and split into five equal parts, 1950 to 1999", box=(0.03, 0.13, 0.94, 0.62))
+    bars(ax, yearly_return.set_axis(["Liked\nleast", "", "", "", "Liked\nmost"]), BLUE, "{:.0%}")
+    return fig
+
+
 def main() -> None:
     after_costs = pd.read_csv(REPLAY / "after_costs.csv", index_col="date", parse_dates=True)
     fifths = pd.read_csv(DANGER / "fifths.csv", index_col="fifth")
@@ -265,6 +278,7 @@ def main() -> None:
     pickers = pd.read_csv(EXPLAIN / "random_pickers.csv", index_col="picker")["yearly_return"]
     luck = pd.read_csv(EXPLAIN / "against_luck.csv", index_col="strategy")
     weights = pd.read_csv(EXPLAIN / "ridge_weights.csv", index_col="retrained")
+    industries = pd.read_csv(INDUSTRIES / "fifths.csv", index_col="fifth")
     about = json.loads((EXPLAIN / "config_snapshot.json").read_text(encoding="utf-8"))
     bets_end, pickers_end = (f"{pd.Timestamp(about[end]):%B %Y}" for end in ("bet_last_day", "last_month"))
     pictures = {"ten_thousand": ten_thousand(after_costs),
@@ -273,7 +287,8 @@ def main() -> None:
                 "three_month_pattern": three_month_pattern(pattern["link"]),
                 "hidden_bet": hidden_bet(bets, bets_end),
                 "random_pickers": random_pickers(pickers, luck, pickers_end),
-                "what_ridge_learned": what_ridge_learned(weights)}
+                "what_ridge_learned": what_ridge_learned(weights),
+                "winners_1950_1999": winners_staircase(industries["Ridge"])}
     DOCS.mkdir(exist_ok=True)
     for name, fig in pictures.items():
         fig.savefig(DOCS / f"{name}.png", dpi=200)

@@ -166,6 +166,23 @@ def test_run_end_to_end_on_synthetic_prices(monkeypatch):
     assert table.loc["Buy & hold RSP", "Turnover/yr"] == pytest.approx(1 / (len(daily) / 252))
 
 
+def test_momentum_can_hold_another_number_of_stocks_than_the_setting(monkeypatch):
+    prices = random_prices()
+    benchmark = prices["S0"].rename("SPY")
+
+    def momentum_and_the_rest(setting, **chosen):
+        monkeypatch.setattr(B.C, "TOP_N", setting)
+        daily, _ = B.run(prices, None, benchmark, first_decision="2021-12-31", **chosen)     # no member list
+        return daily.filter(like="Momentum"), daily.drop(columns=daily.filter(like="Momentum").columns)
+
+    two, rest = momentum_and_the_rest(2)
+    three, _ = momentum_and_the_rest(3)
+    chosen, rest_of_chosen = momentum_and_the_rest(3, top_n=2)
+    pd.testing.assert_frame_equal(chosen, two)
+    pd.testing.assert_frame_equal(rest_of_chosen, rest)              # equal weight and the benchmark do not change
+    assert not two.equals(three)
+
+
 def test_a_saved_run_subtracts_cash_and_says_so(member_history, monkeypatch):
     import json
     import data as D

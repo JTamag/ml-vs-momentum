@@ -191,8 +191,22 @@ def test_ridge_likes_in_blue_avoids_in_orange_and_ignores_in_white():
     assert_readable(fig, [*fig.texts, *ax.get_yticklabels(), *ax.get_xticklabels()])
 
 
+def test_the_industry_staircase_is_blue_and_its_title_follows_the_numbers():
+    rising = pd.Series([0.06, 0.10, 0.13, 0.16, 0.20], index=range(1, 6))
+    title = {}
+    for name, numbers in {"rising": rising, "not rising": rising.replace(0.10, 0.21), "falling": -rising}.items():
+        fig = CH.winners_staircase(numbers)
+        ax = fig.axes[0]
+        assert numbers_on(fig) == [f"{100 * number:.0f}%" for number in numbers]
+        assert {matplotlib.colors.to_hex(bar.get_facecolor()) for bar in ax.patches} == {CH.BLUE}
+        assert_readable(fig, [*fig.texts, *ax.texts, *ax.get_xticklabels()])
+        title[name] = fig.texts[0].get_text()
+    assert title["rising"] == "The industries ridge liked most rose most"
+    assert title["not rising"] == title["falling"] == "Ridge's favourite industries did not rise most"
+
+
 def test_the_pictures_are_drawn_from_the_saved_results(tmp_path, monkeypatch, capsys):
-    for name in ("REPLAY", "DANGER", "DANGER_FINAL", "EXPLAIN"):
+    for name in ("REPLAY", "DANGER", "DANGER_FINAL", "EXPLAIN", "INDUSTRIES"):
         (tmp_path / name).mkdir()
         monkeypatch.setattr(CH, name, tmp_path / name)
     monkeypatch.setattr(CH, "DOCS", tmp_path / "docs")
@@ -215,8 +229,12 @@ def test_the_pictures_are_drawn_from_the_saved_results(tmp_path, monkeypatch, ca
         tmp_path / "EXPLAIN" / "ridge_weights.csv")
     (tmp_path / "EXPLAIN" / "config_snapshot.json").write_text(
         json.dumps({"bet_last_day": "2026-10-30", "last_month": "2026-09"}), encoding="utf-8")
+    pd.DataFrame({"fifth": range(1, 6), "Ridge": 0.1, "LightGBM": 0.4}).to_csv(
+        tmp_path / "INDUSTRIES" / "fifths.csv", index=False)
     drawn_from, two_periods = [], CH.danger_two_periods
     monkeypatch.setattr(CH, "danger_two_periods", lambda *both: drawn_from.extend(both) or two_periods(*both))
+    staircase = CH.winners_staircase
+    monkeypatch.setattr(CH, "winners_staircase", lambda one: drawn_from.append(one) or staircase(one))
     ends = {}
     for name in ("hidden_bet", "random_pickers"):
         draw = getattr(CH, name)
@@ -226,9 +244,9 @@ def test_the_pictures_are_drawn_from_the_saved_results(tmp_path, monkeypatch, ca
     drawn = sorted((tmp_path / "docs").iterdir())
     assert [p.name for p in drawn] == ["danger_2013_2023.png", "danger_two_periods.png", "hidden_bet.png",
                                        "random_pickers.png", "ten_thousand.png", "three_month_pattern.png",
-                                       "what_ridge_learned.png"]
+                                       "what_ridge_learned.png", "winners_1950_1999.png"]
     assert all(p.read_bytes().startswith(b"\x89PNG") for p in drawn)
-    assert [set(swing) for swing in drawn_from] == [{0.2}, {0.3}]                # the older years, then the newest
+    assert [set(shown) for shown in drawn_from] == [{0.2}, {0.3}, {0.1}]         # old years, newest years, ridge
     assert ends == {"hidden_bet": "October 2026", "random_pickers": "September 2026"}
     ridge = 10_000 * (1 + after_costs["Ridge"]).prod()
     assert f"${ridge:,.0f}" in capsys.readouterr().out
