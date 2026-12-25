@@ -1,0 +1,14 @@
+strategy,cagr,vol,sharpe,max_drawdown,turnover_per_year
+Ridge (no costs),0.195,0.129,1.07,-0.390,8.6
+Ridge (10 bps),0.184,0.129,1.00,-0.391,8.6
+Ridge (20 bps),0.174,0.129,0.93,-0.393,8.6
+Ridge (40 bps),0.154,0.129,0.80,-0.396,8.6
+Ridge without Food (20 bps),0.173,0.129,0.92,-0.393,8.5
+LightGBM (no costs),0.196,0.133,1.04,-0.383,11.6
+LightGBM (10 bps),0.182,0.133,0.95,-0.383,11.6
+LightGBM (20 bps),0.168,0.133,0.87,-0.384,11.6
+LightGBM (40 bps),0.142,0.133,0.69,-0.392,11.6
+LightGBM without Txtls (20 bps),0.168,0.134,0.86,-0.383,11.5
+Momentum (with costs),0.144,0.143,0.67,-0.468,7.1
+Equal weight (with costs),0.129,0.124,0.65,-0.517,0.4
+Buy & hold the average of all groups,0.129,0.124,0.65,-0.519,0.0

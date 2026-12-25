@@ -1,0 +1,56 @@
+Picking winners among industries: 49 groups of US companies, ranked by the models used on the stocks
+Period: 1950-01-04 to 1999-12-31, 600 decisions; models retrained each December from 1949-12-31 to 1998-12-31 on earlier months only
+Held: the top 10 of the 43 to 49 groups there were | cost 20 bps per side (also 10 and 40)
+Sharpe: daily returns minus cash (the RF column of Kenneth French's daily factors)
+
+Score (rank correlation between a model's order and what happened next, each month, averaged):
+  Ridge     +0.092, above zero in 67% of 600 months, t-statistic 8.50
+  LightGBM  +0.086, above zero in 68% of 600 months, t-statistic 9.01
+
+Yearly return before costs of each fifth of the ranking, from the lowest scores (1) to the highest (5):
+       Ridge  LightGBM
+fifth                 
+1       6.2%      7.6%
+2      10.4%      9.7%
+3      13.2%     13.1%
+4      16.1%     15.0%
+5      19.5%     20.1%
+
+                                      CAGR   Vol Sharpe  MaxDD Turnover/yr
+Ridge (no costs)                     19.5% 12.9%   1.07 -39.0%        8.6x
+Ridge (10 bps)                       18.4% 12.9%   1.00 -39.1%        8.6x
+Ridge (20 bps)                       17.4% 12.9%   0.93 -39.3%        8.6x
+Ridge (40 bps)                       15.4% 12.9%   0.80 -39.6%        8.6x
+Ridge without Food (20 bps)          17.3% 12.9%   0.92 -39.3%        8.5x
+LightGBM (no costs)                  19.6% 13.3%   1.04 -38.3%       11.6x
+LightGBM (10 bps)                    18.2% 13.3%   0.95 -38.3%       11.6x
+LightGBM (20 bps)                    16.8% 13.3%   0.87 -38.4%       11.6x
+LightGBM (40 bps)                    14.2% 13.3%   0.69 -39.2%       11.6x
+LightGBM without Txtls (20 bps)      16.8% 13.4%   0.86 -38.3%       11.5x
+Momentum (with costs)                14.4% 14.3%   0.67 -46.8%        7.1x
+Equal weight (with costs)            12.9% 12.4%   0.65 -51.7%        0.4x
+Buy & hold the average of all groups 12.9% 12.4%   0.65 -51.9%        0.0x
+
+The group that added the most to Ridge: Food (+44.2% summed)
+The group that added the most to LightGBM: Txtls (+36.7% summed)
+
+Differences after costs, with 90% ranges (10,000 resamples of 21-day blocks, seed 0):
+  Ridge (20 bps) vs Equal weight (with costs): Sharpe +0.28 [+0.17, +0.40], yearly return +4.5% [+2.9%, +6.1%]
+  Ridge (20 bps) vs Momentum (with costs): Sharpe +0.26 [+0.17, +0.35], yearly return +3.0% [+1.6%, +4.3%]
+  LightGBM (20 bps) vs Equal weight (with costs): Sharpe +0.22 [+0.11, +0.33], yearly return +3.9% [+2.4%, +5.5%]
+  LightGBM (20 bps) vs Momentum (with costs): Sharpe +0.19 [+0.10, +0.29], yearly return +2.4% [+1.0%, +3.8%]
+Ridge, which decides the headline: better: its Sharpe beats Equal weight (with costs) and Momentum (with costs), with every 90% range fully above zero
+LightGBM, shown beside it: better: its Sharpe beats Equal weight (with costs) and Momentum (with costs), with every 90% range fully above zero
+
+Ridge weights learnt in December, every seventh year:
+                1949   1956   1963   1970   1977   1984   1991   1998
+ret_12m       +0.052 +0.046 +0.056 +0.049 +0.065 +0.065 +0.066 +0.069
+ret_6m        -0.003 +0.003 -0.001 +0.013 -0.004 -0.006 -0.006 -0.012
+ret_3m        -0.021 -0.016 -0.006 +0.003 -0.000 +0.003 +0.000 -0.004
+ret_1m        -0.018 -0.021 -0.010 +0.012 +0.022 +0.032 +0.033 +0.031
+volatility    +0.007 -0.002 +0.008 +0.005 -0.002 -0.000 -0.004 -0.003
+beta          -0.019 +0.001 -0.017 -0.016 -0.022 -0.022 -0.013 -0.008
+max_gain      -0.002 +0.006 -0.009 -0.010 +0.000 -0.004 -0.001 -0.003
+from_high     +0.042 +0.047 +0.040 +0.032 +0.028 +0.023 +0.025 +0.029
+trading_value +0.000 +0.000 +0.000 +0.000 +0.000 +0.000 +0.000 +0.000
+volume_trend  +0.000 +0.000 +0.000 +0.000 +0.000 +0.000 +0.000 +0.000

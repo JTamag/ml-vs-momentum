@@ -109,10 +109,11 @@ Checks on the data:
 - **Cash:** the Sharpe ratio uses daily returns minus the Treasury bill rate in Kenneth French's
   daily factors. The saved tables of experiments 1 to 5 and the final check do not subtract it.
   The tables above do: they are the same runs, rebuilt exactly, from `results/replay/`.
-- **Experiments tried:** eight runs in total, all in `results/runs.csv` and `log.md`. They cover
-  five strategy versions (momentum on the 40 stocks, the same with a trend filter, momentum on
-  the index members, ridge and LightGBM), the final check, and two runs of the danger rankings
-  (2013-2023, then once on 2024-2026), which are not a strategy.
+- **Experiments tried:** nine runs in total, all in `results/runs.csv` and `log.md`. They cover
+  five strategy versions on stocks (momentum on the 40 stocks, the same with a trend filter,
+  momentum on the index members, ridge and LightGBM), the final check, two runs of the danger
+  rankings (2013-2023, then once on 2024-2026), which are not a strategy, and one run of ridge and
+  LightGBM on industry groups (1950-1999).
 
 ## Reproduce it
 
@@ -206,7 +207,8 @@ GitHub Actions runs them on every push.
                     results and the three answers of `explain.py`
 - `docs/`           the coverage chart and the pictures from `charts.py`: what $10,000 became with each
                     strategy, how much the stocks in each danger group swung, the three-month pattern,
-                    the models' hidden bets, the 1,000 random pickers and what ridge learned
+                    the models' hidden bets, the 1,000 random pickers, what ridge learned, and what the
+                    industries it liked least and most earned from 1950 to 1999
 
 ## Known limitations
 - 49 of 890 member companies have no free price data, mostly ones that left in 2008-2010
@@ -220,6 +222,10 @@ GitHub Actions runs them on every push.
 - The first two experiments saw 2024-2026 for momentum and equal weight on the 40 stocks, so
   the final check is unseen for the models but not for those two ideas.
 - The final run for danger is on years that were used once before, for the return models.
+- On industry groups, 1950-1999, both models beat equal weight and momentum after 20 bps per side
+  (experiment 9). That shows the method works, not that anyone could have got rich: trading cost far
+  more back then, and nobody could easily buy a whole industry. Quick checks had already looked at
+  those years, so the real test is on the years after January 2000, which are still locked.
 - SPY is a research benchmark only. EU retail trades a UCITS equivalent
   (see TRADING_MAP in config.py).
 
