@@ -1,0 +1,24 @@
+Was ridge's lead over momentum only a longer memory? Momentum over 12 months, skipping the last one, on the 49 industry groups
+Period: 1950-01-04 to 1999-12-31, 600 decisions | top 10 | cost 20 bps per side
+Ridge and LightGBM are the daily returns saved by exp_009_industries; the 6-month momentum and equal weight came out the same again
+Sharpe: daily returns minus cash (the RF column of Kenneth French's daily factors)
+
+                                  CAGR   Vol Sharpe  MaxDD Turnover/yr
+Ridge (20 bps)                   17.4% 12.9%   0.93 -39.3%            
+LightGBM (20 bps)                16.8% 13.3%   0.87 -38.4%            
+Momentum, 12 months (no costs)   19.0% 14.4%   0.94 -42.5%        5.0x
+Momentum, 12 months (with costs) 17.8% 14.4%   0.87 -43.3%        5.0x
+Momentum (with costs)            14.4% 14.3%   0.67 -46.8%        7.1x
+Equal weight (with costs)        12.9% 12.4%   0.65 -51.7%        0.4x
+
+Differences after costs, with 90% ranges (10,000 resamples of 21-day blocks, seed 0):
+  Ridge (20 bps) vs Momentum, 12 months (with costs): Sharpe +0.06 [-0.01, +0.14], yearly return -0.4% [-1.6%, +0.8%]
+  LightGBM (20 bps) vs Momentum, 12 months (with costs): Sharpe -0.00 [-0.08, +0.07], yearly return -1.0% [-2.2%, +0.3%]
+  Momentum, 12 months (with costs) vs Momentum (with costs): Sharpe +0.20 [+0.13, +0.27], yearly return +3.4% [+2.1%, +4.6%]
+  Momentum, 12 months (with costs) vs Equal weight (with costs): Sharpe +0.22 [+0.10, +0.34], yearly return +4.9% [+3.0%, +6.8%]
+
+Score (rank correlation with what happened next, each month, averaged): Ridge +0.092, LightGBM +0.086, 12-month momentum +0.082
+  Ridge minus 12-month momentum: +0.010 [+0.001, +0.020] (blocks of 6 months)
+  LightGBM minus 12-month momentum: +0.005 [-0.007, +0.016] (blocks of 6 months)
+
+Headline, worded before the run: 12-month momentum kept up with ridge.

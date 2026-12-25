@@ -1,0 +1,5 @@
+strategy,versus,sharpe_diff,sharpe_low,sharpe_high,cagr_diff,cagr_low,cagr_high,block_days,resamples,seed
+Ridge (20 bps),"Momentum, 12 months (with costs)",0.0606,-0.0139,0.1400,-0.0039,-0.0164,0.0082,21,10000,0
+LightGBM (20 bps),"Momentum, 12 months (with costs)",-0.0037,-0.0784,0.0745,-0.0097,-0.0223,0.0026,21,10000,0
+"Momentum, 12 months (with costs)",Momentum (with costs),0.1983,0.1251,0.2724,0.0337,0.0214,0.0462,21,10000,0
+"Momentum, 12 months (with costs)",Equal weight (with costs),0.2229,0.1017,0.3436,0.0487,0.0300,0.0679,21,10000,0

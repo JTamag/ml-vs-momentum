@@ -28,11 +28,13 @@ trees, and it tells the same story in every test.
 
 3. **Picking winners among industries worked from 1950 to 1999. Since then, the edge is gone.** Every
    month, ridge ranked up to 49 groups of US companies. In those 50 years, the ten it liked most
-   earned 17.4% a year after costs, against 14.4% for the ten that had risen most (momentum) and 12.9%
-   for owning every group equally. That shows that the method works, not that anyone could have got
-   rich: trading cost far more back then, and nobody could easily buy a whole industry. From 2000 to
-   October 2026, ridge earned 9.2%, against 10.1% and 10.2%. "Gone" means that there is no proof of an
-   edge any more, not that it is surely zero.
+   earned 17.4% a year after costs, against 14.4% for the ten that had risen most over six months
+   (momentum) and 12.9% for owning every group equally. That shows that the method works, not that
+   anyone could have got rich: trading cost far more back then, and nobody could easily buy a whole
+   industry. It did not take machine learning either: picking the ten that had risen most over 12
+   months earned 17.8%, and that simple rule kept up with ridge. From 2000 to October 2026, ridge
+   earned 9.2%, against 10.1% for six-month momentum and 10.2% for every group equally. "Gone" means
+   that there is no proof of an edge any more, not that it is surely zero.
 
 The newest years of each test were run only once, after all the rules were fixed. For danger, 2024 to
 2026 had been used once before, for the models that pick winners.
@@ -180,8 +182,9 @@ be tried on old years first. The years since 2000 stayed closed until every rule
 |---|---:|---:|---:|---|---|
 | Ridge | 17.4% | 0.93 | -39.3% | +0.28 [+0.17, +0.40] | +0.26 [+0.17, +0.35] |
 | LightGBM | 16.8% | 0.87 | -38.4% | +0.22 [+0.11, +0.33] | +0.19 [+0.10, +0.29] |
-| Momentum | 14.4% | 0.67 | -46.8% | | |
+| Momentum (6 months, skipping the last) | 14.4% | 0.67 | -46.8% | | |
 | Equal weight | 12.9% | 0.65 | -51.7% | | |
+| Tried later: momentum over 12 months | 17.8% | 0.87 | -43.3% | +0.22 [+0.10, +0.34] | +0.20 [+0.13, +0.27] |
 
 **January 2000 to October 2026**, run once with nothing changed:
 
@@ -194,12 +197,21 @@ be tried on old years first. The years since 2000 stayed closed until every rule
 
 - **1950 to 1999: both models pass the rule.** Ridge scored +0.092 (t-statistic 8.50) and LightGBM
   +0.086 (9.01). Quick checks had already looked at these years, so they are not the real test.
+- **But a simple rule kept up with them.** In 44 of the 50 years, ridge leaned most on the last 12
+  months, while the momentum it beat looks back 6. So momentum got 12 months too, with the same
+  groups, years and costs (experiment 11). Ridge's Sharpe is 0.06 higher [-0.01, +0.14] and LightGBM's
+  is about the same [-0.08, +0.07], so luck could explain both gaps. Ridge did rank the groups a
+  little better, with a score of +0.092 against +0.082 (+0.010 [+0.001, +0.020]), but not by enough to
+  show in the returns. The years since 2000 were for one run only, so 12-month momentum was not tried
+  on them.
 - **Since 2000: neither does.** The headline was worded before the run: "The edge is gone." Ridge
   scored +0.028 (t-statistic 1.72) and LightGBM +0.021 (1.49). That is still a little above zero, but
   below the t-statistic of 2 that was set before the run, so luck could explain it.
 - **Momentum itself went flat.** Large US companies that had risen most over the last year beat those
   that had risen least by 7.7 points a year in 1927 to 1999 [+4.3, +11.0], and by only 0.8 points
   since 2000 [-5.1, +6.3].
+
+<img src="docs/longer_momentum.png" width="480" alt="Four bars: what each earned above cash for every 1% of ups and downs, on US industries after trading costs, 1950 to 1999. Ridge 0.93%, 12-month momentum 0.87%, 6-month momentum 0.67% and every group equally 0.65%.">
 
 <img src="docs/by_decade.png" width="480" alt="Bars of ridge's score in each decade: 0.05, 0.13, 0.12, 0.07 and 0.08 from the 1950s to the 1990s, then 0.02, 0.03 and 0.04 in the 2000s, 2010s and 2020s.">
 
@@ -264,12 +276,12 @@ like the cash rate, the known styles and the long history of momentum.
 - **Cash:** the Sharpe ratio uses daily returns minus the Treasury bill rate in Kenneth French's
   daily factors. The saved tables of experiments 1 to 5 and the final check do not subtract it.
   The tables above do: they are the same runs, rebuilt exactly, from `results/replay/`.
-- **Experiments tried:** ten runs in total, all in `results/runs.csv` and `log.md`. They cover
+- **Experiments tried:** eleven runs in total, all in `results/runs.csv` and `log.md`. They cover
   five strategy versions on stocks (momentum on the 40 stocks, the same with a trend filter,
   momentum on the index members, ridge and LightGBM), the final check, two runs of the danger
-  rankings (2013-2023, then once on 2024-2026), which are not a strategy, and two runs of ridge and
-  LightGBM on industry groups (1950-1999, then once on 2000-2026). The demo repeats part of
-  experiment 9, so it is not a new one.
+  rankings (2013-2023, then once on 2024-2026), which are not a strategy, two runs of ridge and
+  LightGBM on industry groups (1950-1999, then once on 2000-2026), and momentum over 12 months on the
+  industry groups (1950-1999). The demo repeats part of experiment 9, so it is not a new one.
 
 ## Reproduce it
 
@@ -366,8 +378,8 @@ GitHub Actions runs them on every push.
                     of this page, what $10,000 became with each strategy, how much the stocks in each
                     danger group swung, the three-month pattern, the models' hidden bets, the 1,000 random
                     pickers, what ridge learned, what the industries it liked least and most earned from
-                    1950 to 1999, how well it ranked industries in each decade, and what momentum has paid
-                    since 1927
+                    1950 to 1999, ridge beside 12-month momentum, how well it ranked industries in each
+                    decade, and what momentum has paid since 1927
 
 ## Known limitations
 - This is research, not advice on what to buy or sell.
@@ -388,8 +400,8 @@ GitHub Actions runs them on every push.
 - On industry groups, 1950-1999, both models beat equal weight and momentum after 20 bps per side
   (experiment 9). That shows the method works, not that anyone could have got rich: trading cost far
   more back then, and nobody could easily buy a whole industry. Quick checks had already looked at
-  those years. In the real test, run once on January 2000 to October 2026, neither model beat equal
-  weight or momentum (experiment 10).
+  those years, and momentum over 12 months kept up with both models (experiment 11). In the real test,
+  run once on January 2000 to October 2026, neither model beat equal weight or momentum (experiment 10).
 - SPY is a research benchmark only. EU retail trades a UCITS equivalent
   (see TRADING_MAP in config.py).
 

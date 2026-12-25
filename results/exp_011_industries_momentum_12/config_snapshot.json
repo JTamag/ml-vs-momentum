@@ -1,0 +1,45 @@
+{
+  "run_date": "2026-12-25",
+  "data_start": "1926-07-01",
+  "data_end": "2000-01-31",
+  "evaluation_period": "1950-01-04 to 1999-12-31",
+  "benchmark": "the plain average of all groups, each day",
+  "universe": "49 industry groups of US stocks from Kenneth French's website, value-weighted, each from its first return on",
+  "membership_commit": null,
+  "lookback_days": 231,
+  "skip_days": 21,
+  "top_n": 10,
+  "rebalance": "month-end",
+  "delay_days": 2,
+  "cost_bps_per_side": 20,
+  "known_limitations": [
+    "trading cost far more than 20 bps in these years, and nobody could easily buy a whole industry",
+    "these years had been looked at before (experiment 9), and the question came from its result",
+    "the years from 2000 on were for one run only, so 12-month momentum is not tried on them"
+  ],
+  "experiment": "exp_011_industries_momentum_12",
+  "git_commit": "1315bf5",
+  "data_fingerprint": "f799b441c3eb",
+  "variants": [
+    "Ridge (20 bps)",
+    "LightGBM (20 bps)",
+    "Momentum, 12 months (no costs)",
+    "Momentum, 12 months (with costs)",
+    "Momentum (with costs)",
+    "Equal weight (with costs)"
+  ],
+  "data_file": "49_Industry_Portfolios_daily_CSV.zip",
+  "data_file_version": "This file was created using the 202610 CRSP database.",
+  "sharpe": "daily returns minus cash (the RF column of Kenneth French's daily factors)",
+  "headline_model": "Ridge",
+  "headline": "12-month momentum kept up with ridge.",
+  "compared_with": "exp_009_industries",
+  "first_decision": "1949-12-31",
+  "last_decision": "1999-11-30",
+  "average_scores": {
+    "Ridge": 0.092,
+    "LightGBM": 0.0863,
+    "12-month momentum": 0.0815
+  },
+  "change_vs_previous": "industry groups, 1950-1999: momentum over 12 months instead of 6, against experiment 9"
+}
