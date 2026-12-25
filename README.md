@@ -291,7 +291,9 @@ next to `config.py`:
 
     TIINGO_API_KEY=...
     NASDAQ_DATA_LINK_API_KEY=...
+    SEC_CONTACT=Your Name you@example.com
 
+The last line is only for `sec.py`: the SEC asks programs to say who they are, and nobody else gets it.
 Install as for the demo. Then, in order:
 
 ```powershell
@@ -312,6 +314,8 @@ python industries.py                                # experiment 9: the same mod
 python industries.py --momentum-12                  # experiment 11: momentum over 12 months against experiment 9
 python industries.py --rehearsal                    # the industry final run's code on 1998-1999
 python industries.py --final                        # once; refuses if results/industries_final/ exists
+python sec.py                                       # company reports from the SEC (180 MB); resumes
+python financials.py                                # five inputs from those reports, and how complete they are
 python charts.py                                    # draws the pictures in docs/ from the saved results
 ```
 
@@ -333,11 +337,11 @@ code gives exactly the backtest's returns. `python explore.py` plots the 40-stoc
     pip install -r requirements-dev.txt
     pytest
 
-The tests run on made-up prices, with no download. They cover the signals, the execution
+The tests run on made-up prices and company reports, with no download. They cover the signals, the execution
 delay, costs, drifting weights, companies that leave, the ranges, the inputs, the walk-forward
 gap and leak tests, both models, the report, the one-run rule of the final runs, the replay, the
-danger rankings, the hidden bets, the random pickers, the industry groups with their lock, the demo
-and the pictures.
+danger rankings, the hidden bets, the random pickers, the industry groups with their lock, the SEC
+downloads and the company figures, the demo and the pictures.
 GitHub Actions runs them on every push.
 
 ## Files
@@ -346,7 +350,9 @@ GitHub Actions runs them on every push.
 - `data.py`         member prices by company (Yahoo, Tiingo, WIKI), the hand decisions, the 40-stock prices
 - `universe.py`     who was in the S&P 500 on each date, with one id per company across renames
 - `coverage.py`     how many member-days have no price, by year, and the data checks
-- `reference/`      membership files from [fja05680/sp500](https://github.com/fja05680/sp500) (MIT) and `symbols.csv`
+- `reference/`      membership files from [fja05680/sp500](https://github.com/fja05680/sp500) (MIT), `symbols.csv`,
+                    `sec_registrants.csv` (who files each company's reports with the SEC) and `sec_check.csv`
+                    (40 random yearly reports beside the printed ones: 37 have all four figures right)
 - `explore.py`      distribution, volatility, autocorrelation (40 stocks)
 - `baseline.py`     monthly top-N momentum and the backtest (drift, costs, companies that leave)
 - `inference.py`    90% ranges for differences between strategies and for monthly averages (block bootstrap)
@@ -369,6 +375,9 @@ GitHub Actions runs them on every push.
 - `industries.py`   the same two models on 49 industry groups instead of stocks, 1950 to 1999, and once on
                     January 2000 to October 2026 (`--final`), years that no other run can open;
                     `--momentum-12` holds momentum over 12 months against them in 1950 to 1999
+- `sec.py`          downloads company reports from the SEC and finds who files them for each company
+- `financials.py`   five inputs from those reports (profit, its change, growth in revenue and assets, debt),
+                    each known only from the day it was filed; no model uses them yet
 - `charts.py`       draws the pictures from the saved results, all in one style (no prices needed)
 - `experiment.py`   experiment tracking and snapshot saving
 - `log.md`          every idea tried, its result and whether it was kept
@@ -407,6 +416,7 @@ GitHub Actions runs them on every push.
 
 ## Not done
 - Live paper trading and a nightly signal were in the original README and were not built.
-- Company financials (revenue, profit, debt) from the free SEC filings were not tried as inputs.
+- Company financials (revenue, profit, debt) from the free SEC filings are collected (`financials.py`)
+  but not yet tried as inputs.
 - Any new idea would be a new numbered experiment, and there are no unseen years left to test it on
   until more data arrives.
