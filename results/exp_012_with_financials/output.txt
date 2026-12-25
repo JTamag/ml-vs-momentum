@@ -1,0 +1,86 @@
+Do company financials help pick winners? Ridge and LightGBM on S&P 500 stocks, with and without five inputs from company reports
+Period: 2016-01-05 to 2023-12-29, 96 decisions; models retrained each December from 2015-12-31 to 2022-12-30, on earlier months only and none before 2011-12-30
+Universe: S&P 500 members of each day, including companies that left | Top 50 | cost 20 bps per side (also 10 and 40)
+Sharpe: daily returns minus cash (the RF column of Kenneth French's daily factors)
+
+How often each new input was known: profit 99.3%, profit_change 99.2%, revenue_growth 98.8%, asset_growth 99.3%, debt 98.0%
+
+Score (rank correlation between a model's order and what happened next, each month, averaged):
+  Ridge                 -0.004, above zero in 44% of 95 months, t-statistic -0.23
+  Ridge + financials    -0.009, above zero in 43% of 95 months, t-statistic -0.50
+  LightGBM              +0.001, above zero in 53% of 95 months, t-statistic 0.07
+  LightGBM + financials -0.001, above zero in 45% of 95 months, t-statistic -0.08
+  Ridge + financials minus Ridge: -0.005 [-0.013, +0.004] (blocks of 6 months)
+  LightGBM + financials minus LightGBM: -0.002 [-0.016, +0.011] (blocks of 6 months)
+
+Yearly return before costs of each fifth of the ranking, from the lowest scores (1) to the highest (5):
+       Ridge  Ridge + financials  LightGBM  LightGBM + financials
+fifth                                                            
+1      14.6%               13.5%     13.7%                  12.4%
+2      12.5%               13.2%     12.1%                  13.8%
+3      10.6%               11.2%     12.3%                  12.4%
+4      10.3%               11.0%     11.7%                  10.7%
+5      10.9%               10.1%      9.6%                   9.9%
+
+                                                 CAGR   Vol Sharpe  MaxDD Turnover/yr
+Ridge (no costs)                                10.0% 25.6%   0.44 -46.2%       16.4x
+Ridge (10 bps)                                   8.2% 25.6%   0.38 -46.3%       16.4x
+Ridge (20 bps)                                   6.5% 25.6%   0.32 -46.4%       16.4x
+Ridge (40 bps)                                   3.0% 25.7%   0.19 -46.5%       16.4x
+Ridge without V (20 bps)                         6.4% 25.6%   0.31 -46.4%       16.4x
+Ridge + financials (no costs)                   10.4% 24.7%   0.46 -43.6%       14.0x
+Ridge + financials (10 bps)                      8.9% 24.7%   0.41 -43.7%       14.0x
+Ridge + financials (20 bps)                      7.3% 24.7%   0.35 -43.8%       14.0x
+Ridge + financials (40 bps)                      4.4% 24.7%   0.24 -44.0%       14.0x
+Ridge + financials without BBWI-202410 (20 bps)  7.1% 24.7%   0.34 -43.8%       14.0x
+LightGBM (no costs)                              8.6% 25.0%   0.40 -47.4%       17.9x
+LightGBM (10 bps)                                6.7% 25.0%   0.32 -47.5%       17.9x
+LightGBM (20 bps)                                4.8% 25.0%   0.25 -47.6%       17.9x
+LightGBM (40 bps)                                1.1% 25.1%   0.11 -47.8%       17.9x
+LightGBM without NVDA (20 bps)                   4.2% 25.0%   0.23 -47.6%       18.0x
+LightGBM + financials (no costs)                 7.6% 25.6%   0.36 -46.5%       14.1x
+LightGBM + financials (10 bps)                   6.1% 25.6%   0.30 -46.6%       14.1x
+LightGBM + financials (20 bps)                   4.6% 25.7%   0.25 -46.7%       14.1x
+LightGBM + financials (40 bps)                   1.7% 25.7%   0.13 -48.7%       14.1x
+LightGBM + financials without AMD (20 bps)       4.4% 25.6%   0.24 -46.7%       14.1x
+Momentum (with costs)                            9.8% 21.3%   0.48 -34.1%       10.0x
+Equal weight (with costs)                       11.8% 19.7%   0.59 -39.7%        0.8x
+Buy & hold SPY                                  13.3% 18.4%   0.69 -33.7%        0.1x
+Buy & hold RSP                                  11.5% 19.4%   0.58 -39.0%        0.1x
+
+The stock that added the most to Ridge: V (+2.1% summed)
+The stock that added the most to Ridge + financials: BBWI-202410 (+2.3% summed)
+The stock that added the most to LightGBM: NVDA (+5.0% summed)
+The stock that added the most to LightGBM + financials: AMD (+2.6% summed)
+
+Differences after costs, with 90% ranges (10,000 resamples of 21-day blocks, seed 0):
+  Ridge (20 bps) vs Equal weight (with costs): Sharpe -0.27 [-0.51, -0.09], yearly return -5.3% [-10.5%, +0.6%]
+  Ridge (20 bps) vs Momentum (with costs): Sharpe -0.16 [-0.53, +0.19], yearly return -3.4% [-12.5%, +6.6%]
+  Ridge + financials (20 bps) vs Ridge (20 bps): Sharpe +0.04 [-0.07, +0.13], yearly return +0.9% [-2.0%, +3.6%]
+  Ridge + financials (20 bps) vs Equal weight (with costs): Sharpe -0.24 [-0.49, -0.04], yearly return -4.4% [-9.7%, +1.5%]
+  Ridge + financials (20 bps) vs Momentum (with costs): Sharpe -0.13 [-0.51, +0.24], yearly return -2.5% [-11.7%, +7.5%]
+  LightGBM (20 bps) vs Equal weight (with costs): Sharpe -0.34 [-0.53, -0.17], yearly return -7.0% [-11.7%, -1.6%]
+  LightGBM (20 bps) vs Momentum (with costs): Sharpe -0.23 [-0.60, +0.16], yearly return -5.1% [-14.8%, +5.2%]
+  LightGBM + financials (20 bps) vs LightGBM (20 bps): Sharpe -0.01 [-0.15, +0.12], yearly return -0.2% [-3.6%, +3.3%]
+  LightGBM + financials (20 bps) vs Equal weight (with costs): Sharpe -0.34 [-0.56, -0.18], yearly return -7.2% [-11.9%, -1.6%]
+  LightGBM + financials (20 bps) vs Momentum (with costs): Sharpe -0.23 [-0.62, +0.15], yearly return -5.3% [-15.0%, +5.5%]
+
+Headline, worded before the run: No sign that company financials help.
+
+Weights that Ridge + financials learnt each December:
+                 2015   2016   2017   2018   2019   2020   2021   2022
+ret_12m        +0.077 +0.037 +0.030 +0.020 +0.011 +0.009 -0.009 -0.003
+ret_6m         -0.057 -0.022 -0.016 -0.010 -0.007 +0.001 +0.010 +0.002
+ret_3m         -0.024 -0.029 -0.024 -0.011 -0.020 -0.027 -0.020 -0.014
+ret_1m         -0.047 -0.034 -0.036 -0.032 -0.043 -0.032 -0.024 -0.023
+volatility     -0.021 -0.014 -0.025 -0.030 -0.025 -0.023 -0.023 -0.022
+beta           +0.019 +0.020 +0.025 +0.019 +0.022 +0.031 +0.039 +0.025
+max_gain       +0.029 +0.016 +0.006 +0.012 +0.012 +0.007 +0.002 +0.000
+from_high      +0.036 +0.016 +0.018 +0.008 +0.022 +0.017 +0.013 +0.011
+trading_value  -0.008 -0.007 -0.004 -0.001 -0.001 -0.000 -0.004 -0.002
+volume_trend   +0.001 +0.006 +0.007 +0.007 +0.005 +0.004 +0.009 +0.009
+profit         -0.008 -0.013 -0.003 +0.003 +0.008 +0.014 +0.017 +0.010
+profit_change  -0.019 -0.021 -0.019 -0.019 -0.020 -0.019 -0.013 -0.014
+revenue_growth +0.006 -0.009 +0.002 -0.002 -0.001 -0.004 +0.001 +0.002
+asset_growth   -0.019 -0.021 -0.009 -0.005 -0.002 +0.003 +0.002 -0.006
+debt           -0.015 -0.015 -0.014 -0.007 -0.003 -0.001 -0.003 -0.004
