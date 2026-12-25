@@ -47,8 +47,7 @@ def decision_days(index: pd.DatetimeIndex, start: str = TRAIN_START) -> pd.Datet
 
 def eligible(prices: pd.DataFrame, members: pd.DataFrame | None, decisions) -> pd.DataFrame:
     """True where a stock could be picked on a decision day: a price that day and, with members, in the index."""
-    px = B.carry_gaps(prices)
-    return pd.DataFrame({d: B._eligible(px, d, members) for d in decisions}).T
+    return pd.DataFrame({d: B._eligible(prices, d, members) for d in decisions}).T
 
 
 def forward_returns(prices: pd.DataFrame, decisions, delay: int = C.DELAY,

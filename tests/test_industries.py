@@ -208,6 +208,16 @@ def test_a_group_is_ranked_from_its_first_month_end_on_and_through_a_missing_day
     assert out["groups"] == (19, 20)                            # in the test years; before 1992 there were 18
 
 
+def test_a_missing_month_end_counts_the_same_whether_or_not_the_group_ever_comes_back(planted):
+    returns, back = planted
+    day = pd.Timestamp("1998-03-31")                            # G18 has no return that day
+    gone = returns.copy()
+    gone.loc[day:, "G18"] = np.nan
+    before, after = (out["models"]["Ridge"]["predictions"].loc[:day] for out in (back, study(gone)))
+    assert len(before) == 4 and before["G18"].notna().all()
+    pd.testing.assert_frame_equal(after, before)
+
+
 def test_a_pattern_that_lasts_gives_a_staircase_and_both_models_are_shown(planted):
     _, out = planted
     assert list(out["fifths"].columns) == list(out["scores"].columns) == ["Ridge", "LightGBM"]

@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 
 import baseline as B
+import features as F
 import walkforward as WF
 
 
@@ -148,6 +149,20 @@ def test_changing_later_prices_changes_no_earlier_prediction():
     assert len(earlier) > 12
     pd.testing.assert_frame_equal(before.loc[earlier], after.loc[earlier])
     assert not before.loc[before.index > cut].equals(after.loc[after.index > cut])
+
+
+def test_deleting_every_later_price_changes_nothing_a_model_sees_on_a_day():
+    """Neither the stocks it can pick nor their inputs, even when prices are missing on the day and come back."""
+    prices = made_up(n_stocks=60, start="2010-01-01", end="2012-06-29")
+    prices = prices.mask(np.random.default_rng(4).random(prices.shape) < 0.05)        # one price in 20 is missing
+    volume, market = prices * 1e4, prices.mean(axis=1)
+    decisions = WF.decision_days(prices.index)[13:]
+    seen = F.Features(prices, volume, market, WF.eligible(prices, None, decisions))
+    assert prices.loc[decisions].isna().sum().sum() > 20
+    for d in decisions:
+        known = prices.loc[:d]
+        then = F.Features(known, volume.loc[:d], market.loc[:d], WF.eligible(known, None, [d]))
+        pd.testing.assert_frame_equal(seen(d), then(d))
 
 
 def test_shuffled_results_score_about_zero():

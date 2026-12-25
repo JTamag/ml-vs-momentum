@@ -351,6 +351,18 @@ def test_equal_weight_holds_every_member_with_a_price():
     assert W.loc[B.month_end_dates(prices.index)[0]].to_dict() == {"A": 0.0, "B": 0.5, "C": 0.5}
 
 
+def test_a_missing_price_that_comes_back_later_does_not_count_on_the_decision_day():
+    """Nobody knows on the day itself whether a missing price will come back, so that cannot change the pick."""
+    prices = make_prices({"A": 0.003, "B": 0.002, "C": 0.001})
+    stocks, (day, following) = list(prices), B.month_end_dates(prices.index)[8:10]
+    prices.loc[day, "A"] = np.nan                                # the best momentum, and its price is back a day later
+    prices.iloc[prices.index.get_loc(following) - 5, 0] = np.nan     # a gap in its past, over by the next decision
+    for history in (prices, prices.loc[:day]):                   # with the later prices and without them
+        assert B.target_weights(history, stocks, top_n=1, lookback=40, skip=5).loc[day].idxmax() == "B"
+        assert B.equal_weights(history, stocks).loc[day].to_dict() == {"A": 0.0, "B": 0.5, "C": 0.5}
+    assert B.target_weights(prices, stocks, top_n=1, lookback=40, skip=5).loc[following].idxmax() == "A"
+
+
 def test_departures_come_from_the_exit_reasons():
     index = pd.bdate_range("2020-01-01", periods=10)
     members = pd.DataFrame({"X": [True] * 4 + [False] * 6, "Y": [True] * 10, "Z": [True] * 3 + [False] * 7},

@@ -85,7 +85,7 @@ def study(returns: pd.DataFrame, cash: pd.Series, first: str, last: str, end: st
     """The models and the simple strategies on the groups' daily returns, for the decisions from first to
     last. The portfolios are held until end. The last decision is scored only if the returns go on a little
     longer, because its result is known on the close after the next decision day."""
-    prices = 100 * (1 + returns).cumprod()
+    prices = 100 * (1 + returns).cumprod().ffill()                # a missing day counts as 0%
     market = 100 * (1 + returns.mean(axis=1)).cumprod()
     no_volume = pd.DataFrame(np.nan, index=prices.index, columns=prices.columns)
     decisions = WF.decision_days(prices.index, TRAIN_START)

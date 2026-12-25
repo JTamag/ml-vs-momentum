@@ -46,11 +46,15 @@ def carry_gaps(prices: pd.DataFrame) -> pd.DataFrame:
     return prices.ffill().where(prices.bfill().notna())
 
 
-def _eligible(px: pd.DataFrame, d, members: pd.DataFrame | None) -> pd.Series:
-    """Stocks with a price on day d and, if members is given, in the index that day."""
-    ok = px.loc[d].notna()
+def _eligible(prices: pd.DataFrame, d, members: pd.DataFrame | None) -> pd.Series:
+    """Stocks with a price on day d and, if members is given, in the index that day.
+
+    Never give it carry_gaps(prices): that fills day d only if a price comes later, which nobody
+    knows on day d.
+    """
+    ok = prices.loc[d].notna()
     if members is not None:
-        ok &= members.loc[d].reindex(px.columns, fill_value=False).astype(bool)
+        ok &= members.loc[d].reindex(prices.columns, fill_value=False).astype(bool)
     return ok
 
 
@@ -61,8 +65,8 @@ def target_weights(prices, universe, top_n, lookback, skip, benchmark=None, tren
     price lookback + skip trading days earlier. With members (True where a company was in
     the index), it must also be in the index that day.
     """
-    px = carry_gaps(prices[universe])
-    mom = momentum_signal(px, lookback, skip)
+    stocks = prices[universe]
+    mom = momentum_signal(carry_gaps(stocks), lookback, skip)
     trend_ok = None
 
     if benchmark is not None and trend_window:
@@ -74,7 +78,7 @@ def target_weights(prices, universe, top_n, lookback, skip, benchmark=None, tren
         W.loc[d] = 0.0
         if trend_ok is not None and not trend_ok.loc[d]:
             continue  # downtrend : opt for cash
-        scores = mom.loc[d][_eligible(px, d, members)].dropna()
+        scores = mom.loc[d][_eligible(stocks, d, members)].dropna()
         if len(scores) < top_n:
             continue  # not enough info : opt for cash
         W.loc[d, scores.nlargest(top_n).index] = 1.0 / top_n
@@ -84,10 +88,10 @@ def target_weights(prices, universe, top_n, lookback, skip, benchmark=None, tren
 
 def equal_weights(prices, universe, members=None) -> pd.DataFrame:
     """Every stock with a price (and in the index, with members) at each month-end, equally weighted."""
-    px = carry_gaps(prices[universe])
+    stocks = prices[universe]
     W = pd.DataFrame(np.nan, index=prices.index, columns=universe)
     for d in month_end_dates(prices.index):
-        ok = _eligible(px, d, members)
+        ok = _eligible(stocks, d, members)
         W.loc[d] = 0.0
         if ok.any():
             W.loc[d, ok[ok].index] = 1.0 / ok.sum()
