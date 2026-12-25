@@ -1,4 +1,5 @@
 """Tests for the pictures: the amounts they show, their titles and where the labels go (made-up results)."""
+import importlib
 import itertools
 import json
 
@@ -86,6 +87,7 @@ def test_the_main_picture_has_four_staircases_and_its_title_follows_the_numbers(
     for row, name, meaning in ((places[0], "Picking winners", "What each group earned a year, before trading costs"),
                                (places[2], "Spotting danger", "How much prices swung, up or down, as a yearly rate")):
         assert at[name] > at[meaning] > row.y1                                      # each row under its own heading
+        assert (at[name] - at[meaning]) * fig.get_figheight() * 72 > 1.4 * 16       # room for a taller font
     assert places[0].y0 > at["Spotting danger"]
     for left, right in (fig.axes[:2], fig.axes[2:]):
         assert left.get_ylim() == right.get_ylim() and left.get_ylim()[0] == 0      # each row has one scale
@@ -136,6 +138,13 @@ def assert_readable(fig, texts):
     places = boxes(fig, texts)
     assert all(fig.bbox.contains(p.x0, p.y0) and fig.bbox.contains(p.x1, p.y1) for p in places)
     assert not any(a.overlaps(b) for a, b in itertools.combinations(places, 2))
+
+
+def test_every_computer_draws_with_the_same_font():
+    """Even if its own settings name another one: a taller font made the headings of the main picture touch."""
+    with matplotlib.rc_context({"font.family": "DejaVu Serif"}):
+        importlib.reload(CH)
+        assert matplotlib.rcParams["font.family"] == ["DejaVu Sans"]
 
 
 def test_the_hidden_bets_carry_their_numbers_and_a_real_one_is_blue():

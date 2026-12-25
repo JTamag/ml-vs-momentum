@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import textwrap
 
+import matplotlib
 import numpy as np
 import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap
@@ -22,6 +23,7 @@ import config as C
 
 BLUE, ORANGE, GREY = "#257de0", "#f47230", "#8c8c8c"
 INK, SOFT_INK, AXIS = "#191919", "#666666", "#c2c2c2"       # main text, other text, axis lines
+matplotlib.rcParams["font.family"] = "DejaVu Sans"            # comes with matplotlib, so every computer has it
 DOCS = C.ROOT / "docs"
 RETURNS = C.ROOT / "results" / "exp_004_ridge"
 RETURNS_FINAL = C.ROOT / "results" / "final_check"
@@ -183,7 +185,7 @@ def main_picture(winners: list[pd.Series], swings: list[pd.Series]) -> Figure:
     for name, meaning, top in (("Picking winners", "What each group earned a year, before trading costs", 0.838),
                                ("Spotting danger", "How much prices swung, up or down, as a yearly rate", 0.425)):
         fig.text(0.03, top, name, fontsize=16, fontweight="bold", color=INK, va="top")
-        fig.text(0.03, top - 0.031, meaning, fontsize=14, color=SOFT_INK, va="top")
+        fig.text(0.03, top - 0.038, meaning, fontsize=14, color=SOFT_INK, va="top")
     two_periods(fig, winner_bars, winners, bottom=0.522, height=0.192, pad=17)
     two_periods(fig, danger_bars, swings, bottom=0.072, height=0.23, pad=17)
     return fig
