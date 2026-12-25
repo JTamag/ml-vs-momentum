@@ -1,0 +1,554 @@
+{
+  "run_date": "2026-12-25",
+  "data_start": "1926-07-01",
+  "data_end": "2026-10-30",
+  "evaluation_period": "2000-01-04 to 2026-10-30",
+  "benchmark": "the plain average of all groups, each day",
+  "universe": "49 industry groups of US stocks from Kenneth French's website, value-weighted, each from its first return on",
+  "membership_commit": null,
+  "lookback_days": 126,
+  "skip_days": 21,
+  "top_n": 10,
+  "rebalance": "month-end",
+  "delay_days": 2,
+  "cost_bps_per_side": 20,
+  "known_limitations": [
+    "one flat cost of 20 bps per side, and no easy way to buy a whole industry",
+    "only price inputs: the file has no volume",
+    "the decision of 2026-09-30 is held until 2026-10-30 but not scored: its result came after the last return"
+  ],
+  "experiment": "industries_final",
+  "git_commit": "ec71270",
+  "data_fingerprint": "f799b441c3eb",
+  "variants": [
+    "Ridge (no costs)",
+    "Ridge (10 bps)",
+    "Ridge (20 bps)",
+    "Ridge (40 bps)",
+    "Ridge without Autos (20 bps)",
+    "LightGBM (no costs)",
+    "LightGBM (10 bps)",
+    "LightGBM (20 bps)",
+    "LightGBM (40 bps)",
+    "LightGBM without BusSv (20 bps)",
+    "Momentum (with costs)",
+    "Equal weight (with costs)",
+    "Buy & hold the average of all groups"
+  ],
+  "data_file": "49_Industry_Portfolios_daily_CSV.zip",
+  "data_file_version": "This file was created using the 202610 CRSP database.",
+  "sharpe": "daily returns minus cash (the RF column of Kenneth French's daily factors)",
+  "headline_model": "Ridge",
+  "headline": "The edge is gone.",
+  "verdicts": {
+    "Ridge": "no evidence that the model helps: no 90% range of the Sharpe difference is fully above zero",
+    "LightGBM": "no evidence that the model helps: no 90% range of the Sharpe difference is fully above zero"
+  },
+  "inputs": [
+    "ret_12m",
+    "ret_6m",
+    "ret_3m",
+    "ret_1m",
+    "volatility",
+    "beta",
+    "max_gain",
+    "from_high",
+    "trading_value",
+    "volume_trend"
+  ],
+  "blank_inputs": [
+    "trading_value",
+    "volume_trend"
+  ],
+  "train_start": "1928-01-31",
+  "first_decision": "1999-12-31",
+  "last_decision": "2026-09-30",
+  "retrain_days": [
+    "1999-12-31",
+    "2000-12-29",
+    "2001-12-31",
+    "2002-12-31",
+    "2003-12-31",
+    "2004-12-31",
+    "2005-12-30",
+    "2006-12-29",
+    "2007-12-31",
+    "2008-12-31",
+    "2009-12-31",
+    "2010-12-31",
+    "2011-12-30",
+    "2012-12-31",
+    "2013-12-31",
+    "2014-12-31",
+    "2015-12-31",
+    "2016-12-30",
+    "2017-12-29",
+    "2018-12-31",
+    "2019-12-31",
+    "2020-12-31",
+    "2021-12-31",
+    "2022-12-30",
+    "2023-12-29",
+    "2024-12-31",
+    "2025-12-31"
+  ],
+  "rank_correlation": {
+    "Ridge": {
+      "months": 321.0,
+      "average": 0.0281,
+      "months_positive": 0.5732,
+      "t_stat": 1.7187
+    },
+    "LightGBM": {
+      "months": 321.0,
+      "average": 0.0212,
+      "months_positive": 0.5701,
+      "t_stat": 1.4908
+    }
+  },
+  "best_group": {
+    "Ridge": "Autos",
+    "LightGBM": "BusSv"
+  },
+  "ridge_penalty": 1.0,
+  "ridge_weights": {
+    "1999-12-31": {
+      "ret_12m": 0.0711,
+      "ret_6m": -0.0127,
+      "ret_3m": -0.006,
+      "ret_1m": 0.0305,
+      "volatility": -0.0013,
+      "beta": -0.0061,
+      "max_gain": -0.0049,
+      "from_high": 0.0308,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2000-12-29": {
+      "ret_12m": 0.0672,
+      "ret_6m": -0.0077,
+      "ret_3m": -0.0069,
+      "ret_1m": 0.0316,
+      "volatility": -0.001,
+      "beta": -0.0066,
+      "max_gain": -0.0069,
+      "from_high": 0.0288,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2001-12-31": {
+      "ret_12m": 0.0669,
+      "ret_6m": -0.0075,
+      "ret_3m": -0.0083,
+      "ret_1m": 0.03,
+      "volatility": -0.0006,
+      "beta": -0.0068,
+      "max_gain": -0.0066,
+      "from_high": 0.0298,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2002-12-31": {
+      "ret_12m": 0.0695,
+      "ret_6m": -0.0097,
+      "ret_3m": -0.0088,
+      "ret_1m": 0.0295,
+      "volatility": 0.0017,
+      "beta": -0.008,
+      "max_gain": -0.0074,
+      "from_high": 0.0302,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2003-12-31": {
+      "ret_12m": 0.0663,
+      "ret_6m": -0.0055,
+      "ret_3m": -0.0094,
+      "ret_1m": 0.0294,
+      "volatility": 0.0025,
+      "beta": -0.0081,
+      "max_gain": -0.0067,
+      "from_high": 0.0288,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2004-12-31": {
+      "ret_12m": 0.0645,
+      "ret_6m": -0.0038,
+      "ret_3m": -0.0114,
+      "ret_1m": 0.0276,
+      "volatility": 0.004,
+      "beta": -0.0086,
+      "max_gain": -0.0068,
+      "from_high": 0.0295,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2005-12-30": {
+      "ret_12m": 0.0657,
+      "ret_6m": -0.0041,
+      "ret_3m": -0.012,
+      "ret_1m": 0.028,
+      "volatility": 0.0044,
+      "beta": -0.0089,
+      "max_gain": -0.0068,
+      "from_high": 0.0287,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2006-12-29": {
+      "ret_12m": 0.064,
+      "ret_6m": -0.0042,
+      "ret_3m": -0.0123,
+      "ret_1m": 0.0287,
+      "volatility": 0.0053,
+      "beta": -0.0087,
+      "max_gain": -0.0069,
+      "from_high": 0.029,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2007-12-31": {
+      "ret_12m": 0.0617,
+      "ret_6m": -0.0028,
+      "ret_3m": -0.0101,
+      "ret_1m": 0.0303,
+      "volatility": 0.0061,
+      "beta": -0.0078,
+      "max_gain": -0.0087,
+      "from_high": 0.0283,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2008-12-31": {
+      "ret_12m": 0.0623,
+      "ret_6m": -0.0028,
+      "ret_3m": -0.0099,
+      "ret_1m": 0.0302,
+      "volatility": 0.0039,
+      "beta": -0.0082,
+      "max_gain": -0.0068,
+      "from_high": 0.0284,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2009-12-31": {
+      "ret_12m": 0.0598,
+      "ret_6m": -0.0046,
+      "ret_3m": -0.0068,
+      "ret_1m": 0.0298,
+      "volatility": 0.0052,
+      "beta": -0.0071,
+      "max_gain": -0.0067,
+      "from_high": 0.0271,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2010-12-31": {
+      "ret_12m": 0.0605,
+      "ret_6m": -0.0039,
+      "ret_3m": -0.0081,
+      "ret_1m": 0.028,
+      "volatility": 0.0062,
+      "beta": -0.0057,
+      "max_gain": -0.0072,
+      "from_high": 0.0279,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2011-12-30": {
+      "ret_12m": 0.0607,
+      "ret_6m": -0.0065,
+      "ret_3m": -0.0072,
+      "ret_1m": 0.0275,
+      "volatility": 0.0051,
+      "beta": -0.0068,
+      "max_gain": -0.0058,
+      "from_high": 0.0282,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2012-12-31": {
+      "ret_12m": 0.0621,
+      "ret_6m": -0.008,
+      "ret_3m": -0.0087,
+      "ret_1m": 0.0265,
+      "volatility": 0.0044,
+      "beta": -0.0065,
+      "max_gain": -0.005,
+      "from_high": 0.0287,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2013-12-31": {
+      "ret_12m": 0.0633,
+      "ret_6m": -0.0095,
+      "ret_3m": -0.0069,
+      "ret_1m": 0.0262,
+      "volatility": 0.0024,
+      "beta": -0.0051,
+      "max_gain": -0.0038,
+      "from_high": 0.0293,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2014-12-31": {
+      "ret_12m": 0.0626,
+      "ret_6m": -0.0094,
+      "ret_3m": -0.0064,
+      "ret_1m": 0.0247,
+      "volatility": 0.0025,
+      "beta": -0.0062,
+      "max_gain": -0.0033,
+      "from_high": 0.0299,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2015-12-31": {
+      "ret_12m": 0.0637,
+      "ret_6m": -0.0103,
+      "ret_3m": -0.0062,
+      "ret_1m": 0.0224,
+      "volatility": 0.0025,
+      "beta": -0.0065,
+      "max_gain": -0.0033,
+      "from_high": 0.031,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2016-12-30": {
+      "ret_12m": 0.0615,
+      "ret_6m": -0.0086,
+      "ret_3m": -0.0058,
+      "ret_1m": 0.0225,
+      "volatility": 0.0019,
+      "beta": -0.0051,
+      "max_gain": -0.0029,
+      "from_high": 0.0292,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2017-12-29": {
+      "ret_12m": 0.0609,
+      "ret_6m": -0.0076,
+      "ret_3m": -0.0069,
+      "ret_1m": 0.0215,
+      "volatility": 0.0018,
+      "beta": -0.0049,
+      "max_gain": -0.0033,
+      "from_high": 0.0294,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2018-12-31": {
+      "ret_12m": 0.0599,
+      "ret_6m": -0.0066,
+      "ret_3m": -0.0055,
+      "ret_1m": 0.0213,
+      "volatility": -0.0011,
+      "beta": -0.005,
+      "max_gain": -0.0018,
+      "from_high": 0.0274,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2019-12-31": {
+      "ret_12m": 0.0595,
+      "ret_6m": -0.0063,
+      "ret_3m": -0.007,
+      "ret_1m": 0.0206,
+      "volatility": -0.0008,
+      "beta": -0.0046,
+      "max_gain": -0.0013,
+      "from_high": 0.0279,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2020-12-31": {
+      "ret_12m": 0.0591,
+      "ret_6m": -0.0066,
+      "ret_3m": -0.0068,
+      "ret_1m": 0.0218,
+      "volatility": -0.0008,
+      "beta": -0.0033,
+      "max_gain": -0.0012,
+      "from_high": 0.0276,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2021-12-31": {
+      "ret_12m": 0.0567,
+      "ret_6m": -0.0045,
+      "ret_3m": -0.0075,
+      "ret_1m": 0.0225,
+      "volatility": 0.0001,
+      "beta": -0.002,
+      "max_gain": -0.0023,
+      "from_high": 0.0279,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2022-12-30": {
+      "ret_12m": 0.0576,
+      "ret_6m": -0.0057,
+      "ret_3m": -0.007,
+      "ret_1m": 0.0229,
+      "volatility": 0.0006,
+      "beta": -0.0024,
+      "max_gain": -0.0036,
+      "from_high": 0.0278,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2023-12-29": {
+      "ret_12m": 0.0578,
+      "ret_6m": -0.0053,
+      "ret_3m": -0.0087,
+      "ret_1m": 0.0224,
+      "volatility": -0.0006,
+      "beta": -0.0009,
+      "max_gain": -0.0028,
+      "from_high": 0.0273,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2024-12-31": {
+      "ret_12m": 0.0573,
+      "ret_6m": -0.0048,
+      "ret_3m": -0.0106,
+      "ret_1m": 0.0211,
+      "volatility": -0.0008,
+      "beta": -0.0004,
+      "max_gain": -0.0018,
+      "from_high": 0.0282,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    },
+    "2025-12-31": {
+      "ret_12m": 0.0571,
+      "ret_6m": -0.0051,
+      "ret_3m": -0.0109,
+      "ret_1m": 0.0217,
+      "volatility": 0.0014,
+      "beta": -0.0008,
+      "max_gain": -0.0015,
+      "from_high": 0.028,
+      "trading_value": 0.0,
+      "volume_trend": 0.0
+    }
+  },
+  "lightgbm_choices": {
+    "1999-12-31": [
+      7,
+      200
+    ],
+    "2000-12-29": [
+      7,
+      200
+    ],
+    "2001-12-31": [
+      31,
+      1000
+    ],
+    "2002-12-31": [
+      15,
+      1000
+    ],
+    "2003-12-31": [
+      31,
+      200
+    ],
+    "2004-12-31": [
+      31,
+      200
+    ],
+    "2005-12-30": [
+      31,
+      1000
+    ],
+    "2006-12-29": [
+      31,
+      200
+    ],
+    "2007-12-31": [
+      7,
+      1000
+    ],
+    "2008-12-31": [
+      7,
+      200
+    ],
+    "2009-12-31": [
+      7,
+      200
+    ],
+    "2010-12-31": [
+      31,
+      1000
+    ],
+    "2011-12-30": [
+      7,
+      200
+    ],
+    "2012-12-31": [
+      15,
+      200
+    ],
+    "2013-12-31": [
+      7,
+      1000
+    ],
+    "2014-12-31": [
+      7,
+      200
+    ],
+    "2015-12-31": [
+      7,
+      1000
+    ],
+    "2016-12-30": [
+      31,
+      200
+    ],
+    "2017-12-29": [
+      7,
+      200
+    ],
+    "2018-12-31": [
+      7,
+      200
+    ],
+    "2019-12-31": [
+      31,
+      200
+    ],
+    "2020-12-31": [
+      7,
+      200
+    ],
+    "2021-12-31": [
+      7,
+      200
+    ],
+    "2022-12-30": [
+      31,
+      200
+    ],
+    "2023-12-29": [
+      15,
+      1000
+    ],
+    "2024-12-31": [
+      31,
+      200
+    ],
+    "2025-12-31": [
+      31,
+      200
+    ]
+  },
+  "final": true,
+  "months_scored": 321,
+  "block_months": 6,
+  "change_vs_previous": "industry groups, final run: the two models of experiment 9 with nothing changed, January 2000 to October 2026, run once"
+}

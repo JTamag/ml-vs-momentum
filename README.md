@@ -109,11 +109,11 @@ Checks on the data:
 - **Cash:** the Sharpe ratio uses daily returns minus the Treasury bill rate in Kenneth French's
   daily factors. The saved tables of experiments 1 to 5 and the final check do not subtract it.
   The tables above do: they are the same runs, rebuilt exactly, from `results/replay/`.
-- **Experiments tried:** nine runs in total, all in `results/runs.csv` and `log.md`. They cover
+- **Experiments tried:** ten runs in total, all in `results/runs.csv` and `log.md`. They cover
   five strategy versions on stocks (momentum on the 40 stocks, the same with a trend filter,
   momentum on the index members, ridge and LightGBM), the final check, two runs of the danger
-  rankings (2013-2023, then once on 2024-2026), which are not a strategy, and one run of ridge and
-  LightGBM on industry groups (1950-1999).
+  rankings (2013-2023, then once on 2024-2026), which are not a strategy, and two runs of ridge and
+  LightGBM on industry groups (1950-1999, then once on 2000-2026).
 
 ## Reproduce it
 
@@ -205,12 +205,13 @@ GitHub Actions runs them on every push.
 - `charts.py`       draws the pictures from the saved results, all in one style (no prices needed)
 - `experiment.py`   experiment tracking and snapshot saving
 - `log.md`          every idea tried, its result and whether it was kept
-- `results/`        saved runs, `runs.csv`, the final check, the final run for danger, the replay's daily
-                    results and the three answers of `explain.py`
+- `results/`        saved runs, `runs.csv`, the final check, the final runs for danger and industries, the
+                    replay's daily results and the three answers of `explain.py`
 - `docs/`           the coverage chart and the pictures from `charts.py`: what $10,000 became with each
                     strategy, how much the stocks in each danger group swung, the three-month pattern,
-                    the models' hidden bets, the 1,000 random pickers, what ridge learned, and what the
-                    industries it liked least and most earned from 1950 to 1999
+                    the models' hidden bets, the 1,000 random pickers, what ridge learned, what the
+                    industries it liked least and most earned from 1950 to 1999, how well it ranked
+                    industries in each decade, and what momentum has paid since 1927
 
 ## Known limitations
 - 49 of 890 member companies have no free price data, mostly ones that left in 2008-2010
@@ -227,7 +228,8 @@ GitHub Actions runs them on every push.
 - On industry groups, 1950-1999, both models beat equal weight and momentum after 20 bps per side
   (experiment 9). That shows the method works, not that anyone could have got rich: trading cost far
   more back then, and nobody could easily buy a whole industry. Quick checks had already looked at
-  those years, so the real test is on the years after January 2000, which are still locked.
+  those years. In the real test, run once on January 2000 to October 2026, neither model beat equal
+  weight or momentum (experiment 10).
 - SPY is a research benchmark only. EU retail trades a UCITS equivalent
   (see TRADING_MAP in config.py).
 

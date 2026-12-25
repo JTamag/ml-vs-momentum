@@ -1,0 +1,5 @@
+strategy,versus,sharpe_diff,sharpe_low,sharpe_high,cagr_diff,cagr_low,cagr_high,block_days,resamples,seed
+Ridge (20 bps),Equal weight (with costs),-0.0373,-0.1917,0.1116,-0.0105,-0.0423,0.0210,21,10000,0
+Ridge (20 bps),Momentum (with costs),-0.0070,-0.1427,0.1258,-0.0092,-0.0407,0.0210,21,10000,0
+LightGBM (20 bps),Equal weight (with costs),-0.0977,-0.2312,0.0283,-0.0217,-0.0492,0.0051,21,10000,0
+LightGBM (20 bps),Momentum (with costs),-0.0674,-0.2072,0.0683,-0.0204,-0.0521,0.0103,21,10000,0

@@ -8,3 +8,4 @@ id,date,name,git_commit,dirty,data_fingerprint,note
 7,2026-12-24,exp_007_danger,8c95ca2,False,7750f3d40b40,"danger: next month's swing ranked by ridge with 22 inputs, 2013-2023"
 8,2026-12-24,danger_final,f1b1b44,False,7750f3d40b40,"danger, final run: the rankings of experiment 7 with nothing changed, January 2024 to November 2026, run once"
 9,2026-12-25,exp_009_industries,86a52a4,False,f799b441c3eb,"49 industry groups instead of stocks: ridge and LightGBM unchanged, top 10, 1950-1999"
+10,2026-12-25,industries_final,ec71270,False,f799b441c3eb,"industry groups, final run: the two models of experiment 9 with nothing changed, January 2000 to October 2026, run once"
