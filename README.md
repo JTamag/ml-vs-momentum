@@ -316,12 +316,13 @@ python industries.py --rehearsal                    # the industry final run's c
 python industries.py --final                        # once; refuses if results/industries_final/ exists
 python sec.py                                       # company reports from the SEC (180 MB); resumes
 python financials.py                                # five inputs from those reports, and how complete they are
+python with_financials.py                           # experiment 12: both models with those five inputs and without
 python charts.py                                    # draws the pictures in docs/ from the saved results
 ```
 
 Each saved run writes `results/exp_NNN_<name>/`: the printed report, the statistics, the
-ranges, an equity chart (for strategies on stocks) and a snapshot of every setting, with the git commit
-and a fingerprint of the data files. Free sources revise their prices from time to time, so a new
+ranges, the daily returns or a chart of them (for strategies) and a snapshot of every setting, with the
+git commit and a fingerprint of the data files. Free sources revise their prices from time to time, so a new
 download may differ slightly from ours; compare its fingerprint with the one in each snapshot. The
 price files themselves are not in this repo, because Tiingo's free data may not be shared. `replay.py`
 and `explain.py` run only on our price files. The first rebuilds those four runs, checks that every line
@@ -341,7 +342,7 @@ The tests run on made-up prices and company reports, with no download. They cove
 delay, costs, drifting weights, companies that leave, the ranges, the inputs, the walk-forward
 gap and leak tests, both models, the report, the one-run rule of the final runs, the replay, the
 danger rankings, the hidden bets, the random pickers, the industry groups with their lock, the SEC
-downloads and the company figures, the demo and the pictures.
+downloads, the company figures and the models that see them, the demo and the pictures.
 GitHub Actions runs them on every push.
 
 ## Files
@@ -377,7 +378,9 @@ GitHub Actions runs them on every push.
                     `--momentum-12` holds momentum over 12 months against them in 1950 to 1999
 - `sec.py`          downloads company reports from the SEC and finds who files them for each company
 - `financials.py`   five inputs from those reports (profit, its change, growth in revenue and assets, debt),
-                    each known only from the day it was filed; no model uses them yet
+                    each known only from the day it was filed
+- `with_financials.py`  ridge and LightGBM on S&P 500 stocks with those five inputs, against the same models
+                    without them, 2016 to 2023
 - `charts.py`       draws the pictures from the saved results, all in one style (no prices needed)
 - `experiment.py`   experiment tracking and snapshot saving
 - `log.md`          every idea tried, its result and whether it was kept
