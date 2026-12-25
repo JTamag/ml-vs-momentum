@@ -2,6 +2,8 @@
 import functools
 import gzip
 import json
+import re
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -11,6 +13,7 @@ import baseline as B
 import config as C
 import experiment as E
 import features as F
+import final_check as FC
 import financials as FIN
 import inference as I
 import model as M
@@ -20,6 +23,8 @@ import with_financials as W
 NAMES = [f"S{i:02d}" for i in range(40)]
 WINDOW = dict(first="2015-12-31", last="2017-11-30")            # the test years of the made-up study
 GBM = "LightGBM + financials"
+FILES = {"config_snapshot.json", "output.txt", "stats.csv", "comparison.csv", "daily_returns.csv", "monthly_scores.csv",
+         "score_differences.csv", "fifths.csv"}
 
 
 def made_up():
@@ -51,7 +56,7 @@ def volume(prices):
     return pd.DataFrame(1e6, index=prices.index, columns=prices.columns)
 
 
-def study(prices, reports, folder, members=None, **exits):
+def study(prices, reports, folder, members=None, window=WINDOW, **exits):
     cash = pd.Series(0.0001, index=prices.index)
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(FIN, "FILE", folder / "financials.csv.gz")
@@ -59,7 +64,7 @@ def study(prices, reports, folder, members=None, **exits):
         patch.setattr(M, "fit_lgb", functools.partial(M.fit_lgb, rounds=5))                       # quick
         patch.setattr(C, "TOP_N", 5)
         patch.setattr(I, "RESAMPLES", 100)
-        return W.study(prices, volume(prices), members, *funds(prices), cash, **exits, **WINDOW)
+        return W.study(prices, volume(prices), members, *funds(prices), cash, **exits, **window)
 
 
 @pytest.fixture(scope="module")
@@ -76,8 +81,48 @@ def learnt_from(monkeypatch):
     return given
 
 
+@pytest.fixture
+def reports_on_file(member_history, monkeypatch):
+    """A made-up report of each company in member_history every quarter, the last one on 1 May 2024."""
+    rng = np.random.default_rng(1)
+    filed = pd.date_range("2011-03-01", "2024-06-01", freq="QS") + pd.Timedelta(days=30)
+    profit = pd.DataFrame(rng.normal(size=(len(filed), 25)), index=filed, columns=[f"C{i:02d}" for i in range(25)])
+    monkeypatch.setattr(FIN, "FILE", member_history / "financials.csv.gz")
+    as_reports(profit, rng).to_csv(FIN.FILE, index=False)
+
+
+@pytest.fixture
+def opened(monkeypatch):
+    """The last day in every answer that the loaders of prices and reports give."""
+    answers = []
+    for module, name in ((W.D, "load_panel"), (W.D, "benchmark_prices"), (FIN, "load")):
+        def loader(*args, load=getattr(module, name), **kwargs):
+            answer = load(*args, **kwargs)
+            table = answer[0] if isinstance(answer, tuple) else answer
+            days = table["filed"] if load.__name__ == "load" else table.index
+            answers.append((load.__name__, str(max(days).date())))
+            return answer
+        monkeypatch.setattr(module, name, loader)
+    return answers
+
+
+@pytest.fixture
+def shown_first(monkeypatch, capsys):
+    """What was on the screen when a run had just been saved."""
+    shown, save_run = [], E.save_run
+
+    def save_and_note_what_was_shown(*args, **kwargs):
+        save_run(*args, **kwargs)
+        shown.append(capsys.readouterr().out)
+
+    monkeypatch.setattr(E, "save_run", save_and_note_what_was_shown)
+    return shown
+
+
 def test_the_months_the_versions_and_the_deciding_pair_are_those_fixed_in_the_plan():
-    assert (W.TRAIN_START, W.TEST) == ("2011-12-30", ("2015-12-31", "2023-11-30"))
+    assert (W.TRAIN_START, W.TEST) == ("2011-12-30", ("2015-12-31", "2023-11-30", "2023-12-29"))
+    assert W.FINAL == (FC.FIRST, "2026-10-30", "2026-11-30")                     # the days of the final check
+    assert W.REHEARSAL == (FC.REHEARSAL_FIRST, "2023-11-30", FC.REHEARSAL_END)
     assert {name: (len(inputs), kind, without) for name, (inputs, kind, without) in W.VERSIONS.items()} == {
         "Ridge": (10, "ridge", None), "Ridge + financials": (15, "ridge", "Ridge"),
         "LightGBM": (10, "lgb", None), "LightGBM + financials": (15, "lgb", "LightGBM")}
@@ -136,6 +181,15 @@ def test_reports_filed_later_change_no_earlier_ranking_and_never_the_versions_wi
         assert early.sum() == 13
         pd.testing.assert_frame_equal(old[early], new[early])
         assert old[~early].equals(new[~early]) == (name in ("Ridge", "LightGBM"))
+
+
+def test_a_run_that_starts_a_year_later_repeats_the_scores_and_returns_of_the_longer_one(planted, tmp_path):
+    prices, reports, whole = planted                                 # what the final run's rehearsal relies on
+    part = study(prices, reports, tmp_path, window=WINDOW | {"first": "2016-12-30"})
+    assert len(part["scores"]) == 11
+    pd.testing.assert_frame_equal(part["scores"], whole["scores"].loc["2016-12-30":])
+    same = part["daily"].index[1:]                                   # the first day also pays for buying everything
+    pd.testing.assert_frame_equal(part["daily"].loc[same], whole["daily"].loc[same])
 
 
 def test_every_version_holds_its_own_top_stocks_and_leavers_follow_the_backtests_rules(tmp_path, learnt_from):
@@ -212,41 +266,18 @@ def test_the_fingerprint_is_that_of_the_figures_and_not_of_the_packing(tmp_path,
 
 
 def test_a_run_is_saved_as_a_numbered_experiment_before_it_is_shown_with_nothing_from_2024(
-        member_history, monkeypatch, capsys):
+        member_history, reports_on_file, opened, shown_first, monkeypatch, capsys):
     monkeypatch.setattr(M, "fit_lgb", functools.partial(M.fit_lgb, rounds=5))                       # quick
-    rng = np.random.default_rng(1)
-    filed = pd.date_range("2011-03-01", "2024-06-01", freq="QS") + pd.Timedelta(days=30)
-    names = [f"C{i:02d}" for i in range(25)]
-    monkeypatch.setattr(FIN, "FILE", member_history / "financials.csv.gz")
-    profit = pd.DataFrame(rng.normal(size=(len(filed), 25)), index=filed, columns=names)
-    as_reports(profit, rng).to_csv(FIN.FILE, index=False)
     left, given, run_study = ({"C03": pd.Timestamp("2019-05-15")}, {"C04"}), [], W.study
     monkeypatch.setattr(B, "departures", lambda members, reasons: left)
     monkeypatch.setattr(W, "study", lambda *args: given.extend(args) or run_study(*args))
-    asked, shown, save_run = [], [], E.save_run
-    for module, name in ((W.D, "load_panel"), (W.D, "benchmark_prices"), (FIN, "load")):
-        def loader(*args, load=getattr(module, name), **kwargs):
-            answer = load(*args, **kwargs)
-            asked.append((load.__name__, max(answer["filed"] if load.__name__ == "load" else
-                                             answer[0].index if isinstance(answer, tuple) else answer.index)))
-            return answer
-        monkeypatch.setattr(module, name, loader)
-
-    def save_and_note_what_was_shown(*args, **kwargs):
-        save_run(*args, **kwargs)
-        shown.append(capsys.readouterr().out)
-
-    monkeypatch.setattr(E, "save_run", save_and_note_what_was_shown)
     W.main(["--note", "made-up prices and reports"])
-    assert [name for name, _ in asked] == ["load_panel", "benchmark_prices", "benchmark_prices", "load"]
-    assert max(day for _, day in asked) < pd.Timestamp("2024-01-01")             # both files run to June 2024
-    assert tuple(given[6:]) == (*left, *W.TEST)
-    assert len(shown) == 1 and "Headline" not in shown[0]
+    assert opened == [("load_panel", "2023-12-29"), *2 * [("benchmark_prices", "2023-12-29")], ("load", "2023-10-31")]
+    assert tuple(given[6:]) == (*left, "2015-12-31", "2023-11-30", False)
+    assert len(shown_first) == 1 and "Headline" not in shown_first[0]
 
     folder = member_history / "results" / "exp_001_with_financials"
-    assert {p.name for p in folder.iterdir()} == {
-        "config_snapshot.json", "output.txt", "stats.csv", "comparison.csv", "daily_returns.csv", "monthly_scores.csv",
-        "score_differences.csv", "fifths.csv"}
+    assert {p.name for p in folder.iterdir()} == FILES
     printed, saved = capsys.readouterr().out, (folder / "output.txt").read_text(encoding="utf-8")
     assert saved in printed and "Period: 2016-01-04 to 2023-12-29, 96 decisions; models retrained each December from " \
                                 "2015-12-31 to 2022-12-30, on earlier months only and none before 2011-12-30" in saved
@@ -268,3 +299,69 @@ def test_a_run_is_saved_as_a_numbered_experiment_before_it_is_shown_with_nothing
     assert not np.allclose(daily["Buy & hold SPY"], daily["Buy & hold RSP"])
     assert len(pd.read_csv(folder / "monthly_scores.csv", index_col="decision")) == 95
     assert "exp_001_with_financials" in (member_history / "results" / "runs.csv").read_text(encoding="utf-8")
+    assert "final" not in snapshot and "2016 to 2023 was used before" in str(snapshot["known_limitations"])
+
+
+# The final run and its rehearsal
+
+def test_the_final_run_opens_the_newest_years_is_saved_before_it_is_shown_and_then_refused(
+        final_setup, reports_on_file, opened, shown_first, monkeypatch, capsys):
+    monkeypatch.setattr(W, "FINAL", ("2023-12-29", "2024-04-30", "2024-05-31"))  # the made-up prices run to June 2024
+    W.main(["--final"])
+    assert opened == [("load_panel", "2024-06-28"), *2 * [("benchmark_prices", "2024-06-28")], ("load", "2024-05-01")]
+    assert len(shown_first) == 1 and "Headline" not in shown_first[0]
+    folder = final_setup / "results" / "with_financials_final"
+    assert {p.name for p in folder.iterdir()} == FILES
+    printed, saved = capsys.readouterr().out, (folder / "output.txt").read_text(encoding="utf-8")
+    assert saved in printed and saved.startswith("FINAL RUN, done once. These years were used once before, for both "
+                                                 "models without financials\n\nDo company financials help")
+    assert "Period: 2024-01-02 to 2024-05-31, 5 decisions; models retrained each December from 2023-12-29 to " \
+           "2023-12-29, on earlier months only and none before 2011-12-30" in saved
+    snapshot = json.loads((folder / "config_snapshot.json").read_text(encoding="utf-8"))
+    assert (snapshot["final"], snapshot["data_end"], snapshot["last_decision"]) == (True, "2024-05-31", "2024-04-30")
+    assert snapshot["headline"] == W.headline(pd.read_csv(folder / "comparison.csv"))
+    assert "January 2024 to November 2026 was used once before" in str(snapshot["known_limitations"])
+    daily = pd.read_csv(folder / "daily_returns.csv", index_col="date")
+    assert (daily.index[0], daily.index[-1]) == ("2024-01-02", "2024-05-31")
+    assert pd.read_csv(folder / "monthly_scores.csv")["decision"].tolist() == [         # the last one has no result
+        "2023-12-29", "2024-01-31", "2024-02-29", "2024-03-29"]
+    runs = (final_setup / "results" / "runs.csv").read_text(encoding="utf-8")
+    assert runs.count("with_financials_final,abc1234,False") == 1
+
+    with pytest.raises(SystemExit, match="runs only once"):
+        W.main(["--final"])
+    assert (final_setup / "results" / "runs.csv").read_text(encoding="utf-8") == runs and len(shown_first) == 1
+
+
+def test_the_final_run_refuses_uncommitted_changes_before_it_opens_anything(final_setup, opened, monkeypatch):
+    monkeypatch.setattr(E, "_git", lambda *args: " M model.py" if args[0] == "status" else "abc1234")
+    with pytest.raises(SystemExit, match="uncommitted changes"):
+        W.main(["--final"])
+    assert opened == [] and not (final_setup / "results").exists()
+
+
+def test_the_final_run_refuses_prices_that_stop_too_early(final_setup):
+    with pytest.raises(ValueError, match="the prices stop on 2024-06-28, before 2026-11-30"):
+        W.main(["--final"])                                                      # and can still run once they are there
+    assert not (final_setup / "results" / "with_financials_final").exists()
+
+
+def test_the_rehearsal_opens_nothing_from_2024_and_is_not_a_run(final_setup, reports_on_file, opened, capsys):
+    W.main(["--rehearsal"])
+    assert opened == [("load_panel", "2023-12-29"), *2 * [("benchmark_prices", "2023-12-29")], ("load", "2023-10-31")]
+    folder = final_setup / "results" / "with_financials_final_rehearsal"
+    assert {p.name for p in folder.iterdir()} == FILES
+    out = capsys.readouterr().out
+    assert "REHEARSAL of the final run, on 2022 and 2023" in out and "Paste into log.md" not in out
+    assert "Period: 2022-01-04 to 2023-12-29, 24 decisions" in out
+    snapshot = json.loads((folder / "config_snapshot.json").read_text(encoding="utf-8"))
+    assert snapshot["final"] is False and snapshot["retrain_days"] == ["2021-12-31", "2022-12-30"]
+    assert {p.name for p in (final_setup / "results").iterdir()} == {folder.name}                   # and no runs.csv
+    with pytest.raises(SystemExit):
+        W.main(["--final", "--rehearsal"])                                       # one or the other
+
+
+def test_no_other_script_gets_the_company_figures():
+    scripts = {p.name: p.read_text(encoding="utf-8") for p in Path(W.__file__).parent.glob("*.py")}
+    assert [name for name, code in scripts.items() if re.search(r"^(import|from) financials\b", code, re.M)] == [
+        "with_financials.py"]

@@ -8,9 +8,9 @@ FIG_DIR = ROOT / "figures"
 START = "2010-01-01"
 
 # Final test period. The price loaders in data.py drop every date from here on unless called with
-# final=True, which only the one-off final runs (final_check.py, danger.py --final and
-# industries.py --final) and the two scripts that look back at the first one (replay.py and
-# explain.py) may do.
+# final=True, which only the one-off final runs (final_check.py, danger.py --final,
+# industries.py --final and with_financials.py --final) and the two scripts that look back at the
+# first one (replay.py and explain.py) may do.
 HOLDOUT_START = "2024-01-01"
 
 # Test years for the strategies (step 4 on): the first decision is the close of this day and

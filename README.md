@@ -360,6 +360,8 @@ python industries.py --final                        # once; refuses if results/i
 python sec.py                                       # company reports from the SEC (180 MB); resumes
 python financials.py                                # five inputs from those reports, and how complete they are
 python with_financials.py                           # experiment 12: both models with those five inputs and without
+python with_financials.py --rehearsal               # the financials final run's code on 2022-2023
+python with_financials.py --final                   # once; refuses if results/with_financials_final/ exists
 python charts.py                                    # draws the pictures in docs/ from the saved results
 ```
 
@@ -407,8 +409,8 @@ GitHub Actions runs them on every push.
 - `walkforward.py`  retrain each December on earlier months only; runs a model with its
                     report (`--model`), or checks that momentum through it matches the backtest
 - `final_check.py`  every strategy once on January 2024 onwards (`--rehearsal` first); it
-                    refuses a second run. Only it, its replay, `explain.py`, `danger.py --final` and
-                    `industries.py --final` read data from 2024 on
+                    refuses a second run. Only it, its replay, `explain.py`, `danger.py --final`,
+                    `industries.py --final` and `with_financials.py --final` read data from 2024 on
 - `replay.py`       rebuilds experiments 3 to 5 and the final check exactly, to keep their daily
                     results, picks and scores, and the same tables with cash subtracted
 - `danger.py`       which stocks will swing the most next month: ridge and LightGBM against two simple
@@ -423,7 +425,7 @@ GitHub Actions runs them on every push.
 - `financials.py`   five inputs from those reports (profit, its change, growth in revenue and assets, debt),
                     each known only from the day it was filed
 - `with_financials.py`  ridge and LightGBM on S&P 500 stocks with those five inputs, against the same models
-                    without them, 2016 to 2023
+                    without them, 2016 to 2023, and once on January 2024 to November 2026 (`--final`)
 - `charts.py`       draws the pictures from the saved results, all in one style (no prices needed)
 - `experiment.py`   experiment tracking and snapshot saving
 - `log.md`          every idea tried, its result and whether it was kept

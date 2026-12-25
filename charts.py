@@ -33,6 +33,7 @@ INDUSTRIES = C.ROOT / "results" / "exp_009_industries"
 INDUSTRIES_FINAL = C.ROOT / "results" / "industries_final"
 INDUSTRIES_12 = C.ROOT / "results" / "exp_011_industries_momentum_12"
 FINANCIALS = C.ROOT / "results" / "exp_012_with_financials"
+FINANCIALS_FINAL = C.ROOT / "results" / "with_financials_final"
 
 START_MONEY = 10_000
 FINAL_CHECK = pd.Timestamp("2024-01-02")                     # the day between the two runs
@@ -328,15 +329,15 @@ def longer_momentum(sharpe: pd.Series, headline: str) -> Figure:
     return fig
 
 
-def with_financials(sharpe: pd.Series, gap: pd.Series, headline: str) -> Figure:
+def with_financials(sharpe: pd.Series, gap: pd.Series, headline: str, years: str) -> Figure:
     """Ridge without and with the company financials, momentum and equal weight: the Sharpe ratio, in plain words. The
-    title is the headline of experiment 12. The note above the two ridges says whether luck could explain their gap:
-    it could if the gap's 90% range includes zero."""
+    title is the headline of the run on those years. The note above the two ridges says whether luck could explain
+    their gap: it could if the gap's 90% range includes zero."""
     names = {"Ridge (20 bps)": "Ridge", "Ridge + financials (20 bps)": "Ridge with\nfinancials",
              "Momentum (with costs)": "Momentum", "Equal weight (with costs)": "Every stock\nequally"}
     heights = sharpe[list(names)].set_axis(list(names.values()))
     fig, ax = new_chart(headline.rstrip("."), "What each earned above cash for every 1% of ups and downs:\n"
-                                              "S&P 500 stocks after trading costs, 2016 to 2023",
+                                              f"S&P 500 stocks after trading costs, {years}",
                         box=(0.03, 0.13, 0.94, 0.62), size=19 if len(headline) < 45 else 16)
     bars(ax, heights, [GREY, BLUE, GREY, GREY], "{:.2f}%")
     low, high = ax.get_ylim()
@@ -409,8 +410,6 @@ def main() -> None:
     gap = pd.read_csv(INDUSTRIES_FINAL / "winners_minus_losers.csv", index_col="month")["gap"]
     periods = pd.read_csv(INDUSTRIES_FINAL / "momentum_by_period.csv", index_col="period")
     longer = pd.read_csv(INDUSTRIES_12 / "stats.csv", index_col="strategy")["sharpe"]
-    financials = pd.read_csv(FINANCIALS / "stats.csv", index_col="strategy")["sharpe"]
-    gaps = pd.read_csv(FINANCIALS / "comparison.csv", index_col=["strategy", "versus"])
     about = snapshot(EXPLAIN)
     bets_end, pickers_end = (f"{pd.Timestamp(about[end]):%B %Y}" for end in ("bet_last_day", "last_month"))
     winners = [pd.Series(ridge["fifths_before_costs"])
@@ -426,10 +425,13 @@ def main() -> None:
                 "winners_1950_1999": winners_staircase(industries["Ridge"]),
                 "longer_momentum": longer_momentum(longer, snapshot(INDUSTRIES_12)["headline"]),
                 "by_decade": by_decade(decades.loc["Ridge"], snapshot(INDUSTRIES_FINAL)["headline"]),
-                "momentum_line": momentum_line(gap, periods),
-                "with_financials": with_financials(
-                    financials, gaps.loc[("Ridge + financials (20 bps)", "Ridge (20 bps)")],
-                    snapshot(FINANCIALS)["headline"])}
+                "momentum_line": momentum_line(gap, periods)}
+    for name, folder, years in (("with_financials", FINANCIALS, "2016 to 2023"),
+                                ("with_financials_2024_2026", FINANCIALS_FINAL, "2024 to November 2026")):
+        sharpe = pd.read_csv(folder / "stats.csv", index_col="strategy")["sharpe"]
+        gaps = pd.read_csv(folder / "comparison.csv", index_col=["strategy", "versus"])
+        pictures[name] = with_financials(sharpe, gaps.loc[("Ridge + financials (20 bps)", "Ridge (20 bps)")],
+                                         snapshot(folder)["headline"], years)
     DOCS.mkdir(exist_ok=True)
     for name, fig in pictures.items():
         fig.savefig(DOCS / f"{name}.png", dpi=200)

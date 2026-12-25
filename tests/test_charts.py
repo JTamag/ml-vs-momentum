@@ -261,15 +261,18 @@ def test_ridge_stands_beside_both_kinds_of_momentum_and_the_title_is_the_headlin
     ((0.45, 0.45), 0.0, 0.20, "No sign that company financials help.", "Could be luck"),
     ((0.95, 1.02), 0.01, 0.20, "Ridge picks winners once it sees company financials.", "Likely more than luck"),
     ((0.21, 0.55), 0.10, 0.50, "Company financials helped ridge, but not enough.", "Likely more than luck"),
-    ((0.15, -0.12), -0.40, -0.01, "Company financials made ridge worse.", "Likely more than luck")])
+    ((0.15, -0.12), -0.40, -0.01, "Company financials made ridge worse.", "Likely more than luck"),
+    ((-0.31, -0.24), -0.20, 0.35, "No sign that company financials help.", "Could be luck")])
 def test_ridge_with_financials_stands_beside_ridge_and_the_note_says_whether_luck_could_do_it(ridges, low, high,
                                                                                               headline, note):
     sharpe = pd.Series({"Equal weight (with costs)": 0.65, "Ridge + financials (no costs)": 0.99,
                         "Ridge + financials (20 bps)": ridges[1], "Ridge (20 bps)": ridges[0],
                         "LightGBM (20 bps)": 0.33, "Momentum (with costs)": 0.57})
-    fig = CH.with_financials(sharpe, pd.Series({"sharpe_low": low, "sharpe_high": high}), headline)
+    fig = CH.with_financials(sharpe, pd.Series({"sharpe_low": low, "sharpe_high": high}), headline,
+                             "2024 to November 2026")
     ax = fig.axes[0]
     assert fig.texts[0].get_text() + "." == headline
+    assert fig.texts[1].get_text().endswith("after trading costs, 2024 to November 2026")
     assert numbers_on(fig) == [f"{ridges[0]:.2f}%", f"{ridges[1]:.2f}%", "0.57%", "0.65%", note]
     assert [name.get_text() for name in ax.get_xticklabels()] == ["Ridge", "Ridge with\nfinancials", "Momentum",
                                                                   "Every stock\nequally"]
@@ -322,7 +325,7 @@ def test_momentums_line_adds_up_every_months_gap_and_its_title_follows_the_numbe
 
 def test_the_pictures_are_drawn_from_the_saved_results(tmp_path, monkeypatch, capsys):
     for name in ("RETURNS", "RETURNS_FINAL", "REPLAY", "DANGER", "DANGER_FINAL", "EXPLAIN", "INDUSTRIES",
-                 "INDUSTRIES_FINAL", "INDUSTRIES_12", "FINANCIALS"):
+                 "INDUSTRIES_FINAL", "INDUSTRIES_12", "FINANCIALS", "FINANCIALS_FINAL"):
         (tmp_path / name).mkdir()
         monkeypatch.setattr(CH, name, tmp_path / name)
     monkeypatch.setattr(CH, "DOCS", tmp_path / "docs")
@@ -360,11 +363,12 @@ def test_the_pictures_are_drawn_from_the_saved_results(tmp_path, monkeypatch, ca
         tmp_path / "INDUSTRIES_12" / "stats.csv", index=False)
     (tmp_path / "INDUSTRIES_12" / "config_snapshot.json").write_text('{"headline": "Ridge beat it."}', "utf-8")
     strategies = ["Ridge (20 bps)", "Ridge + financials (20 bps)", *strategies[2:]]
-    pd.DataFrame({"strategy": strategies, "cagr": 0.9, "sharpe": [0.5, 0.6, 0.7, 0.8]}).to_csv(
-        tmp_path / "FINANCIALS" / "stats.csv", index=False)
-    pd.DataFrame({"strategy": strategies[1], "versus": [strategies[2], strategies[0]], "sharpe_low": [-0.3, 0.1],
-                  "sharpe_high": 0.2}).to_csv(tmp_path / "FINANCIALS" / "comparison.csv", index=False)
-    (tmp_path / "FINANCIALS" / "config_snapshot.json").write_text('{"headline": "They help."}', "utf-8")
+    for name, more, headline in (("FINANCIALS", 0, "They help."), ("FINANCIALS_FINAL", 1, "Not any more.")):
+        pd.DataFrame({"strategy": strategies, "cagr": 0.9, "sharpe": np.add([0.5, 0.6, 0.7, 0.8], more)}).to_csv(
+            tmp_path / name / "stats.csv", index=False)
+        pd.DataFrame({"strategy": strategies[1], "versus": [strategies[2], strategies[0]], "sharpe_low": -0.3,
+                      "sharpe_high": [0.2, 0.1 + more]}).to_csv(tmp_path / name / "comparison.csv", index=False)
+        (tmp_path / name / "config_snapshot.json").write_text(json.dumps({"headline": headline}), "utf-8")
     gap = pd.DataFrame({"month": ["1999-11", "1999-12", "2000-01"], "gap": [0.03, 0.01, 0.02]})
     gap.to_csv(tmp_path / "INDUSTRIES_FINAL" / "winners_minus_losers.csv", index=False)
     pd.DataFrame({"period": ["1927 to 1999", "since 2000"], "points": 1.0, "low": -1.0, "high": 2.0}).to_csv(
@@ -378,7 +382,7 @@ def test_the_pictures_are_drawn_from_the_saved_results(tmp_path, monkeypatch, ca
     longer, eleven = CH.longer_momentum, []
     monkeypatch.setattr(CH, "longer_momentum", lambda *both: eleven.extend(both) or longer(*both))
     two_ridges, twelve = CH.with_financials, []
-    monkeypatch.setattr(CH, "with_financials", lambda *three: twelve.extend(three) or two_ridges(*three))
+    monkeypatch.setattr(CH, "with_financials", lambda *four: twelve.append(four) or two_ridges(*four))
     main_picture, four = CH.main_picture, []
     monkeypatch.setattr(CH, "main_picture", lambda *both: four.extend(itertools.chain(*both)) or main_picture(*both))
     ends = {}
@@ -391,14 +395,17 @@ def test_the_pictures_are_drawn_from_the_saved_results(tmp_path, monkeypatch, ca
     assert [p.name for p in drawn] == ["by_decade.png", "danger_2013_2023.png", "danger_two_periods.png",
                                        "hidden_bet.png", "longer_momentum.png", "main.png", "momentum_line.png",
                                        "random_pickers.png", "ten_thousand.png", "three_month_pattern.png",
-                                       "what_ridge_learned.png", "winners_1950_1999.png", "with_financials.png"]
+                                       "what_ridge_learned.png", "winners_1950_1999.png", "with_financials.png",
+                                       "with_financials_2024_2026.png"]
     assert all(p.read_bytes().startswith(b"\x89PNG") for p in drawn)
     assert [set(shown) for shown in four] == [{0.11}, {0.12}, {0.2}, {0.3}]      # ridge's winners, then danger
     assert [set(shown) for shown in drawn_from] == [{0.2}, {0.3}, {0.1}]         # old years, newest years, ridge
     assert ends == {"hidden_bet": "October 2026", "random_pickers": "September 2026"}
     assert set(given[0]["score"]) == {0.1} and given[1] == "The edge is gone."   # ridge's decades
     assert eleven[0].tolist() == [0.4, 0.3, 0.2, 0.1] and eleven[1] == "Ridge beat it."
-    assert twelve[0][strategies].tolist() == [0.5, 0.6, 0.7, 0.8] and twelve[2] == "They help."
-    assert twelve[1]["sharpe_low"] == 0.1                                        # against ridge, not momentum
+    for (sharpe, against_ridge, *words), more, expected in zip(twelve, (0, 1), (
+            ["They help.", "2016 to 2023"], ["Not any more.", "2024 to November 2026"]), strict=True):
+        assert sharpe[strategies].tolist() == pytest.approx([0.5 + more, 0.6 + more, 0.7 + more, 0.8 + more])
+        assert against_ridge["sharpe_high"] == 0.1 + more and words == expected  # against ridge, not momentum
     ridge = 10_000 * (1 + after_costs["Ridge"]).prod()
     assert f"${ridge:,.0f}" in capsys.readouterr().out
