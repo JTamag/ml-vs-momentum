@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pandas as pd
 
-import config as C
+from mvm import config as C
 
 RESULTS = C.ROOT / "results"
 RUNS_LOG = RESULTS / "runs.csv"
@@ -135,7 +135,7 @@ def save_run(
     eval_period_str = f"{period[0].date()} to {period[1].date()}" if period else f"{data_start} to {data_end}"
 
     # 1. config_snapshot.json (flat, like exp_001 and exp_002; the universe is now the index)
-    from universe import MEMBERSHIP_COMMIT
+    from mvm.sources.universe import MEMBERSHIP_COMMIT
     config_dict = {
         "run_date": today,
         "data_start": data_start,

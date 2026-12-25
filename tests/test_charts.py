@@ -10,8 +10,8 @@ import pandas as pd
 import pytest
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 
-import charts as CH
-import features as F
+from mvm import charts as CH
+from mvm.engine import features as F
 
 
 def test_ten_thousand_dollars_grow_by_each_days_return():

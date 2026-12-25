@@ -20,11 +20,14 @@ it is depends on the 90% range of ridge's Sharpe ratio after costs with the fina
                         Or, if its ranges against equal weight and momentum are fully above zero too:
                         Ridge picks winners once it sees company financials.
 
-Run: python with_financials.py               2016 to 2023; every run is saved as the next numbered experiment
-     python with_financials.py --rehearsal   the final run's code on 2022 and 2023, to catch a crash before the real
-                                             one; saved to results/with_financials_final_rehearsal/ (ignored by git)
-     python with_financials.py --final       January 2024 to November 2026, run once; refuses if git has uncommitted
-                                             changes or results/with_financials_final/ exists
+Run: python -m mvm.experiments.with_financials               2016 to 2023; every run is saved as the next numbered
+                                                             experiment
+     python -m mvm.experiments.with_financials --rehearsal   the final run's code on 2022 and 2023, to catch a crash
+                                                             before the real one; saved to
+                                                             results/with_financials_final_rehearsal/ (ignored by git)
+     python -m mvm.experiments.with_financials --final       January 2024 to November 2026, run once; refuses if git
+                                                             has uncommitted changes or
+                                                             results/with_financials_final/ exists
 Each needs the prices (data.py) and the company figures (financials.py), and takes a minute or two.
 
 The final run changes nothing: the same four versions, settings and headline rule. It is saved before it is printed, so
@@ -39,19 +42,19 @@ import hashlib
 
 import pandas as pd
 
-import baseline as B
-import config as C
-import data as D
-import experiment as E
-import features as F
-import final_check as FC
-import financials as FIN
-import inference as I
-import model as M
-import report as R
-import sec
-import universe as U
-import walkforward as WF
+from mvm import config as C
+from mvm.engine import baseline as B
+from mvm.engine import experiment as E
+from mvm.engine import features as F
+from mvm.engine import inference as I
+from mvm.engine import model as M
+from mvm.engine import report as R
+from mvm.engine import walkforward as WF
+from mvm.experiments import final_check as FC
+from mvm.sources import data as D
+from mvm.sources import financials as FIN
+from mvm.sources import sec
+from mvm.sources import universe as U
 
 TRAIN_START = str(sec.FIRST_DAY.date())             # 30 December 2011
 TEST = ("2015-12-31", "2023-11-30", "2023-12-29")   # first and last decision, and the last day held

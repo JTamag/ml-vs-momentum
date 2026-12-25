@@ -16,7 +16,7 @@ results and picks, and ridge's weights) and answers three questions, in results/
 It is not an experiment, so it gets no number. The random pickers need every member's return in every
 month up to the end, so this script reads prices from 2024 on, like the replay.
 
-Run: python explain.py       less than a minute; refuses if git has uncommitted changes
+Run: python -m mvm.experiments.explain   less than a minute; refuses if git has uncommitted changes
 """
 from __future__ import annotations
 
@@ -26,14 +26,14 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
-import baseline as B
-import config as C
-import data as D
-import experiment as E
-import inference as I
-import replay as RP
-import universe as U
-import walkforward as WF
+from mvm import config as C
+from mvm.engine import baseline as B
+from mvm.engine import experiment as E
+from mvm.engine import inference as I
+from mvm.engine import walkforward as WF
+from mvm.experiments import replay as RP
+from mvm.sources import data as D
+from mvm.sources import universe as U
 
 FACTOR_FILES = ["F-F_Research_Data_5_Factors_2x3_daily_CSV.zip", "F-F_Momentum_Factor_daily_CSV.zip"]
 STYLES = {"Mkt-RF": "Whole market", "SMB": "Small companies", "HML": "Cheap companies",

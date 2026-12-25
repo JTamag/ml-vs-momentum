@@ -1,12 +1,11 @@
 """Tests for the final check (step 7), on made-up member prices that run to mid-2024."""
 import json
 import re
-from pathlib import Path
 
 import pandas as pd
 import pytest
 
-import final_check as FC
+from mvm.experiments import final_check as FC
 
 
 def test_the_last_full_month_ends_before_this_month():
@@ -36,7 +35,7 @@ def test_the_real_run_is_saved_once_and_then_refused(final_setup, capsys):
 
 
 def test_the_real_run_refuses_uncommitted_changes(final_setup, monkeypatch):
-    import experiment as E
+    from mvm.engine import experiment as E
     monkeypatch.setattr(E, "_git", lambda *args: " M model.py" if args[0] == "status" else "abc1234")
     with pytest.raises(SystemExit, match="uncommitted changes"):
         FC.main([], today="2024-06-15")
@@ -54,9 +53,8 @@ def test_the_rehearsal_treats_2022_and_2023_as_final_and_can_run_again(final_set
     assert not (final_setup / "results" / "final_check").exists()
 
 
-def test_only_the_final_runs_the_replay_and_explain_read_prices_from_2024_on():
-    root = Path(__file__).resolve().parent.parent
+def test_only_the_final_runs_the_replay_and_explain_read_prices_from_2024_on(scripts):
     call = re.compile(r"(load_panel|benchmark_prices|french_momentum|get_prices)\([^)]*final\s*=(?!\s*False)")
-    readers = [p.name for p in root.glob("*.py") if call.search(p.read_text(encoding="utf-8"))]
-    assert sorted(readers) == ["danger.py", "explain.py", "final_check.py", "industries.py", "replay.py",
-                               "with_financials.py"]
+    readers = [name for name, code in scripts().items() if call.search(code)]
+    assert readers == [f"mvm/experiments/{name}.py" for name in (
+        "danger", "explain", "final_check", "industries", "replay", "with_financials")]

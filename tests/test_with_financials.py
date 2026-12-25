@@ -1,24 +1,24 @@
 """Tests for the models with company financials against the same models without them (made-up prices and reports)."""
+import ast
 import functools
 import gzip
 import json
 import re
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-import baseline as B
-import config as C
-import experiment as E
-import features as F
-import final_check as FC
-import financials as FIN
-import inference as I
-import model as M
-import walkforward as WF
-import with_financials as W
+from mvm import config as C
+from mvm.engine import baseline as B
+from mvm.engine import experiment as E
+from mvm.engine import features as F
+from mvm.engine import inference as I
+from mvm.engine import model as M
+from mvm.engine import walkforward as WF
+from mvm.experiments import final_check as FC
+from mvm.experiments import with_financials as W
+from mvm.sources import financials as FIN
 
 NAMES = [f"S{i:02d}" for i in range(40)]
 WINDOW = dict(first="2015-12-31", last="2017-11-30")            # the test years of the made-up study
@@ -361,7 +361,9 @@ def test_the_rehearsal_opens_nothing_from_2024_and_is_not_a_run(final_setup, rep
         W.main(["--final", "--rehearsal"])                                       # one or the other
 
 
-def test_no_other_script_gets_the_company_figures():
-    scripts = {p.name: p.read_text(encoding="utf-8") for p in Path(W.__file__).parent.glob("*.py")}
-    assert [name for name, code in scripts.items() if re.search(r"^(import|from) financials\b", code, re.M)] == [
-        "with_financials.py"]
+def test_no_other_script_gets_the_company_figures(scripts):
+    def imports(code):
+        return "\n".join(ast.unparse(node) for node in ast.walk(ast.parse(code))
+                         if isinstance(node, (ast.Import, ast.ImportFrom)))
+    users = [name for name, code in scripts().items() if re.search(r"\bfinancials\b", imports(code))]
+    assert users == ["mvm/experiments/with_financials.py"]

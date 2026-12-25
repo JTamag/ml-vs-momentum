@@ -16,7 +16,7 @@ comparison.csv comes out the same. Only then does it save, to results/replay/:
 Nothing is chosen or changed here. It is not a new experiment, so it gets no number, and it is not
 a second final check: that run is rebuilt up to its own last day, 30 November 2026.
 
-Run: python replay.py       a few minutes; refuses if git has uncommitted changes
+Run: python -m mvm.experiments.replay   a few minutes; refuses if git has uncommitted changes
 """
 from __future__ import annotations
 
@@ -27,16 +27,16 @@ from itertools import zip_longest
 import numpy as np
 import pandas as pd
 
-import baseline as B
-import config as C
-import data as D
-import experiment as E
-import features as F
-import inference as I
-import model as M
-import report as R
-import universe as U
-import walkforward as WF
+from mvm import config as C
+from mvm.engine import baseline as B
+from mvm.engine import experiment as E
+from mvm.engine import features as F
+from mvm.engine import inference as I
+from mvm.engine import model as M
+from mvm.engine import report as R
+from mvm.engine import walkforward as WF
+from mvm.sources import data as D
+from mvm.sources import universe as U
 
 FINGERPRINT = "7750f3d40b40"            # the price files behind every saved run
 PERIODS = [(WF.FIRST_TEST, "2023-12-29", False),      # first decision, last day, reads 2024 onwards

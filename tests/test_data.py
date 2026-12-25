@@ -8,10 +8,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import baseline as B
-import config as C
-import data as D
-import explore as X
+from mvm import config as C
+from mvm.engine import baseline as B
+from mvm.experiments import explore as X
+from mvm.sources import data as D
 
 HOLDOUT = pd.Timestamp(C.HOLDOUT_START)
 
@@ -43,7 +43,7 @@ def cache(tmp_path, monkeypatch):
 def member_files(tmp_path, monkeypatch):
     """S&P 500 member prices and a member list in a temporary folder, running past the holdout
     start, so baseline.main() never needs the real data (which GitHub's test machine lacks)."""
-    import universe as U
+    from mvm.sources import universe as U
     monkeypatch.setattr(D, "PRICES_DIR", tmp_path / "member_prices")
     days = pd.bdate_range("2011-01-03", "2024-06-28")
     rng = np.random.default_rng(1)
@@ -61,7 +61,7 @@ def member_files(tmp_path, monkeypatch):
     monkeypatch.setattr(D, "french_momentum", lambda final=False: pd.Series(
         np.random.default_rng(2).normal(0.01, 0.04, len(months)), index=months))
     monkeypatch.setattr(D, "daily_cash", lambda days: pd.Series(0.0001, index=days))
-    import inference as I
+    from mvm.engine import inference as I
     monkeypatch.setattr(I, "RESAMPLES", 200)                         # keep the test quick
 
 

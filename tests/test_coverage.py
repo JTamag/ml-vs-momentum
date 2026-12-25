@@ -1,7 +1,7 @@
 """Tests for the coverage count: missing member-days by year."""
 import pandas as pd
 
-import coverage as V
+from mvm.sources import coverage as V
 
 
 def test_missing_member_days_are_counted_by_year():

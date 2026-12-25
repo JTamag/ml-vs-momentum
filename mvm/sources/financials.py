@@ -26,9 +26,10 @@ Filing mistakes: a balance sheet is ignored if it is dated after its own filing 
 assets (the empty shell of a new parent company, or an amount filed without its thousands or millions). Debt above five
 times the assets is unknown.
 
-Run: python financials.py               read the SEC's replies (sec.py downloads them), write data/financials.csv.gz and
-                                        show how many company-months have each input, by year; takes about a minute
-     python financials.py --sample 40   draw 40 yearly reports at random, to hold against the printed ones
+Run: python -m mvm.sources.financials               read the SEC's replies (sec.py downloads them), write
+                                                    data/financials.csv.gz and show how many company-months have
+                                                    each input, by year; takes about a minute
+     python -m mvm.sources.financials --sample 40   draw 40 yearly reports at random, to hold against the printed ones
 """
 from __future__ import annotations
 
@@ -41,11 +42,11 @@ from itertools import groupby
 import numpy as np
 import pandas as pd
 
-import baseline as B
-import config as C
-import sec
-import universe as U
-import walkforward as WF
+from mvm import config as C
+from mvm.engine import baseline as B
+from mvm.engine import walkforward as WF
+from mvm.sources import sec
+from mvm.sources import universe as U
 
 FILE = C.DATA_DIR / "financials.csv.gz"
 INPUTS = ["profit", "profit_change", "revenue_growth", "asset_growth", "debt"]

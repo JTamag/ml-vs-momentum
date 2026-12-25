@@ -2,7 +2,7 @@
 import pandas as pd
 import pytest
 
-import universe as U
+from mvm.sources import universe as U
 
 
 @pytest.fixture(scope="module")

@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import features as F
+from mvm.engine import features as F
 
 DAYS = pd.bdate_range("2019-01-01", periods=400)
 LAST = DAYS[-1]

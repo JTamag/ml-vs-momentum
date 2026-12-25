@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import baseline as B
+from mvm.engine import baseline as B
 
 
 def make_prices(daily_growth: dict[str, float], start="2023-01-02", periods=300) -> pd.DataFrame:
@@ -185,7 +185,7 @@ def test_momentum_can_hold_another_number_of_stocks_than_the_setting(monkeypatch
 
 def test_a_saved_run_subtracts_cash_and_says_so(member_history, monkeypatch):
     import json
-    import data as D
+    from mvm.sources import data as D
     months = pd.period_range("2013-01", "2023-12", freq="M")
     monkeypatch.setattr(D, "french_momentum", lambda: pd.Series(np.arange(len(months)) / 1e4, index=months))
     monkeypatch.setattr(D, "daily_cash", lambda days: pd.Series(0.05, index=days))     # 5% a day: nothing beats it

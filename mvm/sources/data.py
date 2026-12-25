@@ -5,14 +5,14 @@ load_panel()     adjusted close, dollar volume and membership for every S&P 500 
 daily_cash()     what cash paid each day, which the Sharpe ratio subtracts
 
 Run:
-    python data.py              download member prices, one file per company in data/prices/
-    python data.py --no-wait    stop at the first rate limit instead of waiting it out
-    python data.py --only ID..  download (again) only these company_ids
-    python data.py --record     write each company's source into reference/symbols.csv
-    python data.py --check-wiki 20   compare 20 WIKI-priced companies with Tiingo
-    python data.py --check-days      settle days where our prices and WIKI disagree (majority of three)
-    python data.py --check-moves 0.25  list Yahoo moves above 25% in 2018-2023 that Tiingo disputes
-    python data.py --keys       show which API key names are set (never their values)
+    python -m mvm.sources.data              download member prices, one file per company in data/prices/
+    python -m mvm.sources.data --no-wait    stop at the first rate limit instead of waiting it out
+    python -m mvm.sources.data --only ID..  download (again) only these company_ids
+    python -m mvm.sources.data --record     write each company's source into reference/symbols.csv
+    python -m mvm.sources.data --check-wiki 20   compare 20 WIKI-priced companies with Tiingo
+    python -m mvm.sources.data --check-days      settle days where our prices and WIKI disagree (majority of three)
+    python -m mvm.sources.data --check-moves 0.25  list Yahoo moves above 25% in 2018-2023 that Tiingo disputes
+    python -m mvm.sources.data --keys       show which API key names are set (never their values)
 
 Everything returned stops before HOLDOUT_START unless final=True. API keys are read from
 .env and sent only in request headers. Price files stay in data/, which git ignores,
@@ -30,9 +30,9 @@ import warnings
 import numpy as np
 import pandas as pd
 
-import config as C
-import universe as U
-from config import BENCHMARK, DATA_DIR, HOLDOUT_START, START, UNIVERSE
+from mvm import config as C
+from mvm.config import BENCHMARK, DATA_DIR, HOLDOUT_START, START, UNIVERSE
+from mvm.sources import universe as U
 
 CACHE = DATA_DIR / "prices.csv"
 

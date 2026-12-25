@@ -1,6 +1,7 @@
 """First step: Look at the data before modelling things
 
-When running explore.py [TICKER] we'll get three figures, each answering one question:
+When running python -m mvm.experiments.explore [TICKER] we'll get three figures, each answering
+one question:
 
 1. Are returns normally distributed? (histogram + QQ plot)
 2. Is risk constant over time? (rolling volatility)
@@ -14,8 +15,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 from scipy import stats
 
-from config import BENCHMARK, FIG_DIR
-from data import get_prices
+from mvm.config import BENCHMARK, FIG_DIR
+from mvm.sources.data import get_prices
 
 def main(ticker: str = BENCHMARK) -> None:
     prices = get_prices()

@@ -3,8 +3,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import data as D
-import universe as U
+from mvm.sources import data as D
+from mvm.sources import universe as U
 
 DAYS = pd.bdate_range("2006-12-01", "2020-12-31")
 TODAY = pd.Timestamp("2020-12-31")

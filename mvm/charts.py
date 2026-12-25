@@ -4,7 +4,7 @@ Every picture has one message, written as its title in plain words, on a white b
 grid and with text that is large enough for a phone. Blue is for picking winners, orange for danger
 and grey for the rest.
 
-Run: python charts.py       reads the saved results of the experiments, the final runs, replay.py and
+Run: python -m mvm.charts   reads the saved results of the experiments, the final runs, replay.py and
                             explain.py; needs no prices or keys
 """
 from __future__ import annotations
@@ -19,7 +19,7 @@ from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.figure import Figure
 from matplotlib.ticker import MultipleLocator, PercentFormatter
 
-import config as C
+from mvm import config as C
 
 BLUE, ORANGE, GREY = "#257de0", "#f47230", "#8c8c8c"
 INK, SOFT_INK, AXIS = "#191919", "#666666", "#c2c2c2"       # main text, other text, axis lines

@@ -17,7 +17,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-import walkforward as WF
+from mvm.engine import walkforward as WF
 
 RIDGE_PENALTY = 1.0     # fixed in the plan; never tuned
 

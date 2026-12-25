@@ -6,7 +6,7 @@ import json
 import pandas as pd
 import pytest
 
-import experiment as E
+from mvm.engine import experiment as E
 
 
 @pytest.fixture

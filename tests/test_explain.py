@@ -7,12 +7,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import data as D
-import experiment as E
-import explain as X
-import features as F
-import inference as I
-import replay as RP
+from mvm.engine import experiment as E
+from mvm.engine import features as F
+from mvm.engine import inference as I
+from mvm.experiments import explain as X
+from mvm.experiments import replay as RP
+from mvm.sources import data as D
 
 DAYS = pd.bdate_range("2013-01-03", periods=600)
 

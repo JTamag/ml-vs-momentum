@@ -17,9 +17,9 @@ to the final check (step 7).
 
 Score: the Spearman rank correlation between prediction and result, each month, then averaged.
 
-Run: python walkforward.py                       step 5's check: momentum through the test
-     python walkforward.py --model ridge         a model through the test, with the plan's report
-     python walkforward.py --model lightgbm --save NAME --note "..."   and save it as an experiment
+Run: python -m mvm.engine.walkforward                       step 5's check: momentum through the test
+     python -m mvm.engine.walkforward --model ridge         a model through the test, with the plan's report
+     python -m mvm.engine.walkforward --model lightgbm --save NAME --note "..."   and save it as an experiment
 """
 from __future__ import annotations
 
@@ -29,8 +29,8 @@ from typing import Callable
 import numpy as np
 import pandas as pd
 
-import baseline as B
-import config as C
+from mvm import config as C
+from mvm.engine import baseline as B
 
 TRAIN_START = "2008-01-31"
 FIRST_TEST = C.FIRST_DECISION            # 31 December 2012
@@ -163,7 +163,7 @@ def check_momentum() -> None:
 
     Prints only the largest daily difference between the two (no strategy results).
     """
-    import data as D
+    from mvm.sources import data as D
     adj, members, last_day, bankrupt = B.load_members()
     W = momentum_through_walk_forward(adj, members)
     wf = B.backtest(adj, W, C.COST_BPS_PER_SIDE, C.DELAY, last_day=last_day, bankrupt=bankrupt)["net"]
@@ -182,11 +182,11 @@ def run_model(name: str, save: str | None = None, note: str = "") -> dict:
     Equal weight and momentum are measured over the same days, through the same backtest.
     """
     import matplotlib.pyplot as plt
-    import data as D
-    import features as F
-    import inference as I
-    import model as M
-    import report as R
+    from mvm.engine import features as F
+    from mvm.engine import inference as I
+    from mvm.engine import model as M
+    from mvm.engine import report as R
+    from mvm.sources import data as D
     label, fit_name, predict_name = MODELS[name]
     fit, predict = getattr(M, fit_name), getattr(M, predict_name)
 
@@ -269,7 +269,7 @@ def run_model(name: str, save: str | None = None, note: str = "") -> dict:
     fig.tight_layout()
 
     if save:
-        from experiment import save_run
+        from mvm.engine.experiment import save_run
         settings = ({"penalty": M.RIDGE_PENALTY, "intercept": False} if name == "ridge" else
                     {"leaves": list(M.LEAVES), "min_rows": list(M.MIN_ROWS), "seeds": list(M.SEEDS),
                      "rounds": M.ROUNDS, "validation_months": M.VALIDATION_MONTHS,

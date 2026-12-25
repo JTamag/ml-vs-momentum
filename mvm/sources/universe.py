@@ -10,14 +10,14 @@ makes it from the membership files plus the hand decisions below; it was then
 checked by hand. Its source and source_symbol columns record where each company's
 prices came from (filled in by data.py once a download has been checked).
 
-Run: python universe.py      rebuild reference/symbols.csv, keeping its source columns
+Run: python -m mvm.sources.universe   rebuild reference/symbols.csv, keeping its source columns
 """
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
 
-import config as C
+from mvm import config as C
 
 MEMBERSHIP_COMMIT = "f4ded53582bf937f7c002fb0f27640603f8c841e"
 REF_DIR = C.ROOT / "reference"

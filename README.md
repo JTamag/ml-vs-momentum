@@ -349,7 +349,7 @@ about 98% of the stocks or more.
 
 `demo.py`, `industries.py` and `charts.py` need no keys. The S&P 500 runs need free API keys from
 [Tiingo](https://www.tiingo.com) and [Nasdaq Data Link](https://data.nasdaq.com), in a `.env` file
-next to `config.py`:
+next to `demo.py`:
 
     TIINGO_API_KEY=...
     NASDAQ_DATA_LINK_API_KEY=...
@@ -359,29 +359,29 @@ The last line is only for `sec.py`: the SEC asks programs to say who they are, a
 Install as for the demo. Then, in order:
 
 ```powershell
-python data.py            # member prices into data/prices/; resumes, waits out Tiingo's limits (hours)
-python coverage.py        # missing member-days by year, the chart and the checks above
-python baseline.py --rsp-check                      # equal weight against the RSP fund
-python baseline.py --save sp500_members             # experiment 3: momentum, equal weight, SPY, RSP
-python walkforward.py --model ridge --save ridge    # experiment 4
-python walkforward.py --model lightgbm --save lightgbm   # experiment 5
-python final_check.py --rehearsal                   # the final check's code on 2022-2023
-python final_check.py                               # once; refuses if results/final_check/ exists
-python replay.py                                    # keeps the daily results of those four runs
-python danger.py                                    # experiment 7: which stocks will swing the most next month
-python danger.py --rehearsal                        # the danger final run's code on 2022-2023
-python danger.py --final                            # once; refuses if results/danger_final/ exists
-python explain.py                                   # why the models fell behind: hidden bets, luck, ridge's habits
-python industries.py                                # experiment 9: the same models on industry groups, 1950-1999
-python industries.py --momentum-12                  # experiment 11: momentum over 12 months against experiment 9
-python industries.py --rehearsal                    # the industry final run's code on 1998-1999
-python industries.py --final                        # once; refuses if results/industries_final/ exists
-python sec.py                                       # company reports from the SEC (180 MB); resumes
-python financials.py                                # five inputs from those reports, and how complete they are
-python with_financials.py                           # experiment 12: both models with those five inputs and without
-python with_financials.py --rehearsal               # the financials final run's code on 2022-2023
-python with_financials.py --final                   # once; refuses if results/with_financials_final/ exists
-python charts.py                                    # draws the pictures in docs/ from the saved results
+python -m mvm.sources.data        # member prices into data/prices/; resumes, waits out Tiingo's limits (hours)
+python -m mvm.sources.coverage    # missing member-days by year, the chart and the checks above
+python -m mvm.engine.baseline --rsp-check                     # equal weight against the RSP fund
+python -m mvm.engine.baseline --save sp500_members            # experiment 3: momentum, equal weight, SPY, RSP
+python -m mvm.engine.walkforward --model ridge --save ridge   # experiment 4
+python -m mvm.engine.walkforward --model lightgbm --save lightgbm   # experiment 5
+python -m mvm.experiments.final_check --rehearsal             # the final check's code on 2022-2023
+python -m mvm.experiments.final_check                         # once; refuses if results/final_check/ exists
+python -m mvm.experiments.replay                              # keeps the daily results of those four runs
+python -m mvm.experiments.danger                              # experiment 7: which stocks will swing the most next month
+python -m mvm.experiments.danger --rehearsal                  # the danger final run's code on 2022-2023
+python -m mvm.experiments.danger --final                      # once; refuses if results/danger_final/ exists
+python -m mvm.experiments.explain                             # why the models fell behind: hidden bets, luck, ridge's habits
+python -m mvm.experiments.industries                          # experiment 9: the same models on industry groups, 1950-1999
+python -m mvm.experiments.industries --momentum-12            # experiment 11: momentum over 12 months against experiment 9
+python -m mvm.experiments.industries --rehearsal              # the industry final run's code on 1998-1999
+python -m mvm.experiments.industries --final                  # once; refuses if results/industries_final/ exists
+python -m mvm.sources.sec                                     # company reports from the SEC (180 MB); resumes
+python -m mvm.sources.financials                              # five inputs from those reports, and how complete they are
+python -m mvm.experiments.with_financials                     # experiment 12: both models with those five inputs and without
+python -m mvm.experiments.with_financials --rehearsal         # the financials final run's code on 2022-2023
+python -m mvm.experiments.with_financials --final             # once; refuses if results/with_financials_final/ exists
+python -m mvm.charts                                          # draws the pictures in docs/ from the saved results
 ```
 
 Each saved run writes `results/exp_NNN_<name>/`: the printed report, the statistics, the
@@ -394,8 +394,8 @@ of their saved tables comes out the same, and then keeps their daily results in 
 second starts from those daily results, so it needs no training. `industries.py` downloads its files once
 and never refreshes them. They grow every month, so its fingerprint will differ from ours too.
 
-`python walkforward.py` with no options checks that momentum run through the walk-forward
-code gives exactly the backtest's returns. `python explore.py` plots the 40-stock data.
+`python -m mvm.engine.walkforward` with no options checks that momentum run through the walk-forward
+code gives exactly the backtest's returns. `python -m mvm.experiments.explore` plots the 40-stock data.
 
 ## Tests
 
@@ -411,22 +411,32 @@ GitHub Actions runs them on every push.
 
 ## Files
 - `demo.py`         the demo: ridge on 49 industry groups, 1950 to 1999, in about a minute, with no keys
+
+The rest of the code is in `mvm/`:
 - `config.py`       all settings (universe, parameters, costs, the holdout start)
+- `charts.py`       draws the pictures from the saved results, all in one style (no prices needed)
+
+`mvm/sources/`, where the numbers come from:
 - `data.py`         member prices by company (Yahoo, Tiingo, WIKI), the hand decisions, the 40-stock prices
 - `universe.py`     who was in the S&P 500 on each date, with one id per company across renames
 - `coverage.py`     how many member-days have no price, by year, and the data checks
-- `reference/`      membership files from [fja05680/sp500](https://github.com/fja05680/sp500) (MIT), `symbols.csv`,
-                    `sec_registrants.csv` (who files each company's reports with the SEC) and `sec_check.csv`
-                    (40 random yearly reports beside the printed ones: 37 have all four figures right)
-- `explore.py`      distribution, volatility, autocorrelation (40 stocks)
+- `sec.py`          downloads company reports from the SEC and finds who files them for each company
+- `financials.py`   five inputs from those reports (profit, its change, growth in revenue and assets, debt),
+                    each known only from the day it was filed
+
+`mvm/engine/`, the backtest, the models and their reports:
 - `baseline.py`     monthly top-N momentum and the backtest (drift, costs, companies that leave)
-- `inference.py`    90% ranges for differences between strategies and for monthly averages (block bootstrap)
 - `features.py`     the model's ten inputs, ranked each day
 - `model.py`        the models that rank stocks: ridge (a weighted sum of the inputs) and LightGBM (many small
                     decision trees)
-- `report.py`       a model's report: rank correlation, fifths, costs, without the best stock, 90% ranges, verdict
 - `walkforward.py`  retrain each December on earlier months only; runs a model with its
                     report (`--model`), or checks that momentum through it matches the backtest
+- `inference.py`    90% ranges for differences between strategies and for monthly averages (block bootstrap)
+- `report.py`       a model's report: rank correlation, fifths, costs, without the best stock, 90% ranges, verdict
+- `experiment.py`   experiment tracking and snapshot saving
+
+`mvm/experiments/`, one file for each question:
+- `explore.py`      distribution, volatility, autocorrelation (40 stocks)
 - `final_check.py`  every strategy once on January 2024 onwards (`--rehearsal` first); it
                     refuses a second run. Only it, its replay, `explain.py`, `danger.py --final`,
                     `industries.py --final` and `with_financials.py --final` read data from 2024 on
@@ -440,13 +450,10 @@ GitHub Actions runs them on every push.
 - `industries.py`   the same two models on 49 industry groups instead of stocks, 1950 to 1999, and once on
                     January 2000 to October 2026 (`--final`), years that no other run can open;
                     `--momentum-12` holds momentum over 12 months against them in 1950 to 1999
-- `sec.py`          downloads company reports from the SEC and finds who files them for each company
-- `financials.py`   five inputs from those reports (profit, its change, growth in revenue and assets, debt),
-                    each known only from the day it was filed
 - `with_financials.py`  ridge and LightGBM on S&P 500 stocks with those five inputs, against the same models
                     without them, 2016 to 2023, and once on January 2024 to November 2026 (`--final`)
-- `charts.py`       draws the pictures from the saved results, all in one style (no prices needed)
-- `experiment.py`   experiment tracking and snapshot saving
+
+Everything else:
 - `log.md`          every idea tried, its result and whether it was kept
 - `results/`        saved runs, `runs.csv`, the final check, the final runs for danger, industries and company
                     financials, the replay's daily results and the three answers of `explain.py`
@@ -457,6 +464,9 @@ GitHub Actions runs them on every push.
                     1950 to 1999, ridge beside 12-month momentum, how well it ranked industries in each
                     decade, what momentum has paid since 1927, and ridge without and with company financials in
                     both periods
+- `reference/`      membership files from [fja05680/sp500](https://github.com/fja05680/sp500) (MIT), `symbols.csv`,
+                    `sec_registrants.csv` (who files each company's reports with the SEC) and `sec_check.csv`
+                    (40 random yearly reports beside the printed ones: 37 have all four figures right)
 
 ## Known limitations
 - This is research, not advice on what to buy or sell.

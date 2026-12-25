@@ -6,8 +6,8 @@ import pandas as pd
 import pytest
 import requests
 
-import sec
-import universe as U
+from mvm.sources import sec
+from mvm.sources import universe as U
 
 
 class Reply:

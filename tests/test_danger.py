@@ -7,10 +7,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import danger as DG
-import features as F
-import model as M
-import walkforward as WF
+from mvm.engine import features as F
+from mvm.engine import model as M
+from mvm.engine import walkforward as WF
+from mvm.experiments import danger as DG
 
 DAYS = pd.bdate_range("2019-01-01", "2020-12-31")
 WINDOW = dict(first="2010-12-31", last="2012-11-30")            # the test years of the made-up study
@@ -272,7 +272,7 @@ TABLES = {"config_snapshot.json", "output.txt", "stats.csv", "comparison.csv", "
 
 
 def test_the_final_run_covers_the_same_years_as_the_final_check():
-    import final_check as FC
+    from mvm.experiments import final_check as FC
     assert DG.FINAL == (FC.FIRST, "2026-11-30") and DG.REHEARSAL[0] == FC.REHEARSAL_FIRST
     assert DG.REHEARSAL[1] < "2024-01-01"
 

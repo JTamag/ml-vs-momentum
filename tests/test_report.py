@@ -3,9 +3,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import baseline as B
-import report as R
-import walkforward as WF
+from mvm.engine import baseline as B
+from mvm.engine import report as R
+from mvm.engine import walkforward as WF
 
 
 def made_up(n_stocks=60, seed=0):

@@ -3,8 +3,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import baseline as B
-import inference as I
+from mvm.engine import baseline as B
+from mvm.engine import inference as I
 
 
 def daily(seed, n=600, mean=0.0004, sd=0.01):

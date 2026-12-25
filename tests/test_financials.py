@@ -3,10 +3,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import config as C
-import financials as F
-import sec
-import universe as U
+from mvm import config as C
+from mvm.sources import financials as F
+from mvm.sources import sec
+from mvm.sources import universe as U
 
 M = 1e6
 

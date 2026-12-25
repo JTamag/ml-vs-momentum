@@ -7,17 +7,17 @@ dates in the price files, never prices or returns, so it may include 2024 onward
 Two checks use returns, and only before HOLDOUT_START: daily moves above 50% (a missed
 split looks like one) and pairs of companies holding the same price history.
 
-Run: python coverage.py      prints the report, writes results/coverage/ and the chart
-                             docs/coverage_by_year.png (shown in the README)
+Run: python -m mvm.sources.coverage   prints the report, writes results/coverage/ and the chart
+                                      docs/coverage_by_year.png (shown in the README)
 """
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
 
-import config as C
-import data as D
-import universe as U
+from mvm import config as C
+from mvm.sources import data as D
+from mvm.sources import universe as U
 
 FIRST_YEAR = 2008
 TEST_YEARS = range(2013, 2024)          # at most 2% missing
@@ -191,7 +191,7 @@ def main() -> None:
     ids = sorted(symbols["company_id"].unique())
     dates = D.price_dates()
     if "SPY" not in dates:
-        raise SystemExit("No data/prices/SPY.csv yet: run python data.py first.")
+        raise SystemExit("No data/prices/SPY.csv yet: run python -m mvm.sources.data first.")
     days = dates["SPY"]
     members = U.membership(days, symbols)[ids]
     available = availability(dates, days, ids)

@@ -6,23 +6,22 @@ import json
 import re
 import sys
 import zipfile
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-import baseline as B
-import charts as CH
-import data as D
 import demo
-import experiment as E
-import features as F
-import industries as IND
-import inference as I
-import model as M
-import report as R
-import walkforward as WF
+from mvm import charts as CH
+from mvm.engine import baseline as B
+from mvm.engine import experiment as E
+from mvm.engine import features as F
+from mvm.engine import inference as I
+from mvm.engine import model as M
+from mvm.engine import report as R
+from mvm.engine import walkforward as WF
+from mvm.experiments import industries as IND
+from mvm.sources import data as D
 
 DAYS = pd.bdate_range("1990-01-01", "2000-02-29")
 CASH = pd.Series(0.0002, index=DAYS)
@@ -93,12 +92,12 @@ def test_nothing_after_january_2000_comes_out_unless_the_final_run_asks_for_it(d
         IND.load_groups(True)                                   # it has to be written out: final=True
 
 
-def test_no_other_script_opens_the_locked_years():
-    scripts = {p.name: p.read_text(encoding="utf-8") for p in Path(IND.__file__).parent.glob("*.py")}
+def test_no_other_script_opens_the_locked_years(scripts):
     asks = re.compile(r"load_groups\([^)]*final\s*=(?!\s*False)")
-    assert [name for name, code in scripts.items() if asks.search(code)] == ["industries.py"]     # only with --final
-    reads_the_file = [name for name, code in scripts.items() if "49_Industry" in code or "GROUPS_URL" in code]
-    assert reads_the_file == ["industries.py"]                  # nobody goes around the lock
+    asking = [name for name, code in scripts().items() if asks.search(code)]
+    assert asking == ["mvm/experiments/industries.py"]          # only with --final
+    reads_the_file = [name for name, code in scripts().items() if "49_Industry" in code or "GROUPS_URL" in code]
+    assert reads_the_file == ["mvm/experiments/industries.py"]  # nobody goes around the lock
 
 
 # The file

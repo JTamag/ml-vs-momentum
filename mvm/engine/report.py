@@ -13,10 +13,10 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-import baseline as B
-import config as C
-import inference as I
-import walkforward as WF
+from mvm import config as C
+from mvm.engine import baseline as B
+from mvm.engine import inference as I
+from mvm.engine import walkforward as WF
 
 COSTS_BPS = (10, 20, 40)
 GROUPS = 5

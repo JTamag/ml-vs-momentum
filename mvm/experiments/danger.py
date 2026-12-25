@@ -24,11 +24,11 @@ The score is the rank correlation between a ranking and the real swings, each mo
 main model beats a simple guess only if the 90% range of the average monthly difference is fully
 above zero.
 
-Run: python danger.py               2013 to 2023; every run is saved as the next numbered experiment
-     python danger.py --rehearsal   the final run's code on 2022 and 2023, to catch a crash before the
-                                    real one; saved to results/danger_final_rehearsal/ (ignored by git)
-     python danger.py --final       January 2024 to November 2026, run once; refuses if git has
-                                    uncommitted changes or results/danger_final/ exists
+Run: python -m mvm.experiments.danger               2013 to 2023; every run is saved as the next numbered experiment
+     python -m mvm.experiments.danger --rehearsal   the final run's code on 2022 and 2023, to catch a crash before the
+                                                    real one; saved to results/danger_final_rehearsal/ (ignored by git)
+     python -m mvm.experiments.danger --final       January 2024 to November 2026, run once; refuses if git has
+                                                    uncommitted changes or results/danger_final/ exists
 
 The final run changes nothing: the same rankings, settings, simple guesses and headline rule. It is
 saved before it is printed, so a crash after seeing it cannot allow a second run. Its years were used
@@ -42,17 +42,17 @@ import argparse
 import numpy as np
 import pandas as pd
 
-import baseline as B
-import config as C
-import data as D
-import experiment as E
-import features as F
-import final_check as FC
-import inference as I
-import model as M
-import report as R
-import universe as U
-import walkforward as WF
+from mvm import config as C
+from mvm.engine import baseline as B
+from mvm.engine import experiment as E
+from mvm.engine import features as F
+from mvm.engine import inference as I
+from mvm.engine import model as M
+from mvm.engine import report as R
+from mvm.engine import walkforward as WF
+from mvm.experiments import final_check as FC
+from mvm.sources import data as D
+from mvm.sources import universe as U
 
 MIN_NEXT = 15                   # days with a price that next month's swing needs
 MIN_PAST = 12                   # the same for the swing of a past month

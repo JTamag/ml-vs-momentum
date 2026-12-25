@@ -1,10 +1,10 @@
 """Step 7: the final check, run once on the years nothing has seen (January 2024 onwards).
 
-python final_check.py --rehearsal   the same run with 2022-2023 as the final period, on data
-                                    before the holdout, to catch a crash before the real run;
-                                    saved to results/final_check_rehearsal/ (ignored by git)
-python final_check.py               the real run, January 2024 to the last full month; refuses if
-                                    git has uncommitted changes or results/final_check/ exists
+python -m mvm.experiments.final_check --rehearsal   the same run with 2022-2023 as the final period, on data
+                                                    before the holdout, to catch a crash before the real run;
+                                                    saved to results/final_check_rehearsal/ (ignored by git)
+python -m mvm.experiments.final_check               the real run, January 2024 to the last full month; refuses if
+                                                    git has uncommitted changes or results/final_check/ exists
 
 Every strategy runs as before: momentum, equal weight, SPY and RSP, and ridge and LightGBM
 retrained each December (2023, 2024 and 2025) on earlier months only, choosing settings as in
@@ -23,9 +23,9 @@ from datetime import date
 
 import pandas as pd
 
-import baseline as B
-import config as C
-import walkforward as WF
+from mvm import config as C
+from mvm.engine import baseline as B
+from mvm.engine import walkforward as WF
 
 FIRST = "2023-12-29"
 REHEARSAL_FIRST = "2021-12-31"
@@ -50,7 +50,7 @@ def where(low: float, high: float) -> str:
 
 def refusal(folder) -> str | None:
     """Why the real run may not start, or None."""
-    import experiment as E
+    from mvm.engine import experiment as E
     if folder.exists():
         return f"{folder.name}/ already exists: the final check runs only once"
     status = E._git("status", "--porcelain", "--untracked-files=no")
@@ -63,12 +63,12 @@ def refusal(folder) -> str | None:
 
 def run(first: str, end: pd.Timestamp, final: bool, resamples: int | None = None) -> dict:
     """Every strategy from the decision of first to end, through the same backtest."""
-    import data as D
-    import features as F
-    import inference as I
-    import model as M
-    import report as R
-    import universe as U
+    from mvm.engine import features as F
+    from mvm.engine import inference as I
+    from mvm.engine import model as M
+    from mvm.engine import report as R
+    from mvm.sources import data as D
+    from mvm.sources import universe as U
     resamples = I.RESAMPLES if resamples is None else resamples
     adj, dollar_volume, members = (x.loc[:end] for x in D.load_panel(final=final))
     last_day, bankrupt = B.departures(members, U.exit_reasons())
@@ -151,7 +151,7 @@ def run(first: str, end: pd.Timestamp, final: bool, resamples: int | None = None
 def save(folder, result: dict, once: bool) -> None:
     """Write the result; with once, the folder must not exist yet and the run goes into runs.csv."""
     import matplotlib.pyplot as plt
-    import experiment as E
+    from mvm.engine import experiment as E
     folder.mkdir(parents=True, exist_ok=not once)
     commit = E._git("rev-parse", "--short", "HEAD")
     snapshot = {**result["snapshot"], "run_date": date.today().isoformat(), "git_commit": commit,
@@ -193,7 +193,7 @@ def main(argv=None, today=None) -> None:
         reason = refusal(OUT)
         if reason:
             raise SystemExit(f"Refused: {reason}")
-        import data as D
+        from mvm.sources import data as D
         end = last_full_month_end(D.benchmark_prices(C.BENCHMARK, final=True).index,
                                   today if today is not None else pd.Timestamp.today())
         result = run(FIRST, end, final=True)

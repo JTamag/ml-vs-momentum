@@ -22,7 +22,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-import baseline as B
+from mvm.engine import baseline as B
 
 INPUTS = ["ret_12m", "ret_6m", "ret_3m", "ret_1m", "volatility", "beta",
           "max_gain", "from_high", "trading_value", "volume_trend"]

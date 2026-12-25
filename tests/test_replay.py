@@ -5,10 +5,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import data as D
-import experiment as E
-import final_check as FC
-import replay as RP
+from mvm.engine import experiment as E
+from mvm.experiments import final_check as FC
+from mvm.experiments import replay as RP
+from mvm.sources import data as D
 
 CASH_FILE = "Made up\n\n,Mkt-RF,RF\n20240102, 0.10, 0.010\n20240430, 0.10, 0.010\n\n"
 

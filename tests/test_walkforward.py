@@ -3,9 +3,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import baseline as B
-import features as F
-import walkforward as WF
+from mvm.engine import baseline as B
+from mvm.engine import features as F
+from mvm.engine import walkforward as WF
 
 
 def trading_days(start, end):
@@ -206,7 +206,7 @@ def test_momentum_through_the_walk_forward_test_matches_the_backtest(monkeypatch
 
 def test_a_model_runs_through_2013_to_2023_and_is_saved(member_history, monkeypatch, capsys):
     import json
-    import data as D
+    from mvm.sources import data as D
     monkeypatch.setattr(D, "daily_cash", lambda days: pd.Series(0.05, index=days))    # 5% a day: nothing beats it
     WF.main(["--model", "ridge", "--save", "ridge test", "--note", "made-up prices"])
     out = capsys.readouterr().out
@@ -236,7 +236,7 @@ def test_a_model_runs_through_2013_to_2023_and_is_saved(member_history, monkeypa
 
 def test_lightgbm_runs_too_and_reports_its_yearly_choices(member_history, monkeypatch, capsys):
     import functools
-    import model as M
+    from mvm.engine import model as M
     monkeypatch.setattr(M, "fit_lgb", functools.partial(M.fit_lgb, rounds=5))   # quick
     WF.main(["--model", "lightgbm"])
     line = next(l for l in capsys.readouterr().out.splitlines() if l.startswith("Settings chosen"))

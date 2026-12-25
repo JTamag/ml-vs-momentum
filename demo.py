@@ -13,10 +13,10 @@ from __future__ import annotations
 
 import pandas as pd
 
-import charts as CH
-import config as C
-import data as D
-import industries as IND
+from mvm import charts as CH
+from mvm import config as C
+from mvm.experiments import industries as IND
+from mvm.sources import data as D
 
 STRATEGIES = {"Ridge (20 bps)": "Ridge, the 10 it likes most",
               "Momentum (with costs)": "Momentum, the 10 that rose most",

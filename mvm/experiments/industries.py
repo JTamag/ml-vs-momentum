@@ -33,12 +33,15 @@ Experiment 11 asks if ridge's lead over momentum in 1950 to 1999 was only a long
 the last 12 months, and the momentum it beat looks back 6. So momentum over 12 months goes through the same
 months, delay and costs, and is held against the daily returns that experiment 9 saved.
 
-Run: python industries.py               1950 to 1999; every run is saved as the next numbered experiment
-     python industries.py --momentum-12 1950 to 1999: momentum over 12 months against experiment 9 (a new number)
-     python industries.py --rehearsal   the final run's code on 1998 and 1999, to catch a crash before the
-                                        real one; saved to results/industries_final_rehearsal/ (ignored by git)
-     python industries.py --final       January 2000 to October 2026, run once; refuses if git has
-                                        uncommitted changes or results/industries_final/ exists
+Run: python -m mvm.experiments.industries                 1950 to 1999; every run is saved as the next numbered
+                                                          experiment
+     python -m mvm.experiments.industries --momentum-12   1950 to 1999: momentum over 12 months against
+                                                          experiment 9 (a new number)
+     python -m mvm.experiments.industries --rehearsal     the final run's code on 1998 and 1999, to catch a crash
+                                                          before the real one; saved to
+                                                          results/industries_final_rehearsal/ (ignored by git)
+     python -m mvm.experiments.industries --final         January 2000 to October 2026, run once; refuses if git
+                                                          has uncommitted changes or results/industries_final/ exists
 Each takes a few minutes and needs no keys and none of the S&P 500 prices.
 """
 from __future__ import annotations
@@ -50,16 +53,16 @@ import re
 import numpy as np
 import pandas as pd
 
-import baseline as B
-import config as C
-import data as D
-import experiment as E
-import features as F
-import final_check as FC
-import inference as I
-import model as M
-import report as R
-import walkforward as WF
+from mvm import config as C
+from mvm.engine import baseline as B
+from mvm.engine import experiment as E
+from mvm.engine import features as F
+from mvm.engine import inference as I
+from mvm.engine import model as M
+from mvm.engine import report as R
+from mvm.engine import walkforward as WF
+from mvm.experiments import final_check as FC
+from mvm.sources import data as D
 
 GROUPS_URL = D.FRENCH_FOLDER + "49_Industry_Portfolios_daily_CSV.zip"
 TABLE = "Average Value Weighted Returns -- Daily"            # the first table of the file

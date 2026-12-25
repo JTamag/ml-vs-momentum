@@ -16,8 +16,9 @@ The SEC asks programs to say who they are, so a name and an email address go in 
 only to the SEC, in the request header, and are never printed. The downloads make at most four requests a second (the
 SEC allows ten), follow no redirects and keep every reply in data/raw/sec/, so nothing is fetched twice.
 
-Run: python sec.py            download the figures of every registrant in the table (812 files, 180 MB); it resumes
-     python sec.py --match    make the table again, from the SEC's two lists and the lists below
+Run: python -m mvm.sources.sec            download the figures of every registrant in the table (812 files, 180 MB);
+                                          it resumes
+     python -m mvm.sources.sec --match    make the table again, from the SEC's two lists and the lists below
 """
 from __future__ import annotations
 
@@ -32,9 +33,9 @@ from collections import defaultdict
 
 import pandas as pd
 
-import config as C
-import data as D
-import universe as U
+from mvm import config as C
+from mvm.sources import data as D
+from mvm.sources import universe as U
 
 FOLDER = D.RAW_DIR / "sec"
 TABLE = U.REF_DIR / "sec_registrants.csv"

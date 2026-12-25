@@ -1,7 +1,7 @@
 """ Baseline - no ML yet
 
-Run: python baseline.py              momentum on the S&P 500 members of each day
-     python baseline.py --rsp-check  our equal-weight S&P 500 against the RSP fund, 2013-2023
+Run: python -m mvm.engine.baseline              momentum on the S&P 500 members of each day
+     python -m mvm.engine.baseline --rsp-check  our equal-weight S&P 500 against the RSP fund, 2013-2023
 
 Strategy: at each month-end, rank the stocks in the index that day by their trailing
 return, and hold the top TOP_N equally weighted until the next month-end.
@@ -25,8 +25,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-import config as C
-import inference as I
+from mvm import config as C
+from mvm.engine import inference as I
 
 
 # Signals
@@ -294,8 +294,8 @@ def run(adj: pd.DataFrame, members: pd.DataFrame | None, benchmark: pd.Series, r
 
 def load_members():
     """Prices, membership and departures for the S&P 500, all before HOLDOUT_START."""
-    import data as D
-    import universe as U
+    from mvm.sources import data as D
+    from mvm.sources import universe as U
     adj, _, members = D.load_panel()
     last_day, bankrupt = departures(members, U.exit_reasons())
     return adj, members, last_day, bankrupt
@@ -308,7 +308,7 @@ def rsp_check() -> dict:
     It passes if the yearly returns differ by at most 1 point and the monthly returns
     correlate at least 0.99. This checks the stock list, the prices and the departures.
     """
-    import data as D
+    from mvm.sources import data as D
     adj, members, last_day, bankrupt = load_members()
     W = equal_weights(adj, list(adj.columns), members)
     bt = backtest(adj, W, 0.0, C.DELAY, last_day=last_day, bankrupt=bankrupt)
@@ -337,7 +337,7 @@ def main(argv=None) -> None:
         print(f"  {'passes' if out['passes'] else 'FAILS'}")
         return
 
-    import data as D
+    from mvm.sources import data as D
     adj, members, last_day, bankrupt = load_members()
     cash = D.daily_cash(adj.index)
     daily, table = run(adj, members, D.benchmark_prices(C.BENCHMARK), D.benchmark_prices("RSP"),
@@ -388,7 +388,7 @@ def main(argv=None) -> None:
     print(f"Scratch figure saved to {C.FIG_DIR / 'baseline_equity.png'}")
 
     if args.save:
-        from experiment import save_run
+        from mvm.engine.experiment import save_run
         save_run(
             name=args.save,
             table=table,

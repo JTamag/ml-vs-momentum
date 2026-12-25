@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import model as M
+from mvm.engine import model as M
 
 
 def made_up(n=2000, k=4, noise=0.1, seed=0):
