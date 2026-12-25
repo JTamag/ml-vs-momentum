@@ -363,6 +363,18 @@ def test_a_missing_price_that_comes_back_later_does_not_count_on_the_decision_da
     assert B.target_weights(prices, stocks, top_n=1, lookback=40, skip=5).loc[following].idxmax() == "A"
 
 
+def test_momentum_looks_back_six_months_unless_told_otherwise():
+    prices = make_prices({"EARLY": 0.0, "LATE": 0.001})          # EARLY rose a lot, but more than six months ago
+    prices.loc[prices.index[100]:, "EARLY"] = 200.0
+    picks = {}
+    for months, options in {6: {}, 12: {"lookback": 231}}.items():
+        daily, table = B.run(prices, None, prices["LATE"], first_decision=str(prices.index[-30].date()), top_n=1,
+                             **options)
+        picks[months] = daily[B.MOMENTUM].iloc[-1]
+        assert table.loc[B.MOMENTUM, "CAGR"] == pytest.approx((1 + daily[B.MOMENTUM]).prod() ** (252 / len(daily)) - 1)
+    assert picks[6] == pytest.approx(0.001) and picks[12] == pytest.approx(0.0)       # LATE, then EARLY, now flat
+
+
 def test_departures_come_from_the_exit_reasons():
     index = pd.bdate_range("2020-01-01", periods=10)
     members = pd.DataFrame({"X": [True] * 4 + [False] * 6, "Y": [True] * 10, "Z": [True] * 3 + [False] * 7},

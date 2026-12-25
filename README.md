@@ -297,6 +297,7 @@ python danger.py --rehearsal                        # the danger final run's cod
 python danger.py --final                            # once; refuses if results/danger_final/ exists
 python explain.py                                   # why the models fell behind: hidden bets, luck, ridge's habits
 python industries.py                                # experiment 9: the same models on industry groups, 1950-1999
+python industries.py --momentum-12                  # experiment 11: momentum over 12 months against experiment 9
 python industries.py --rehearsal                    # the industry final run's code on 1998-1999
 python industries.py --final                        # once; refuses if results/industries_final/ exists
 python charts.py                                    # draws the pictures in docs/ from the saved results
@@ -354,7 +355,8 @@ GitHub Actions runs them on every push.
 - `explain.py`      why the two return models fell behind, from their saved results: their bets on known
                     styles, 1,000 random pickers to compare with, and what ridge learned each year
 - `industries.py`   the same two models on 49 industry groups instead of stocks, 1950 to 1999, and once on
-                    January 2000 to October 2026 (`--final`), years that no other run can open
+                    January 2000 to October 2026 (`--final`), years that no other run can open;
+                    `--momentum-12` holds momentum over 12 months against them in 1950 to 1999
 - `charts.py`       draws the pictures from the saved results, all in one style (no prices needed)
 - `experiment.py`   experiment tracking and snapshot saving
 - `log.md`          every idea tried, its result and whether it was kept

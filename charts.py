@@ -31,6 +31,7 @@ DANGER_FINAL = C.ROOT / "results" / "danger_final"
 EXPLAIN = C.ROOT / "results" / "explain"
 INDUSTRIES = C.ROOT / "results" / "exp_009_industries"
 INDUSTRIES_FINAL = C.ROOT / "results" / "industries_final"
+INDUSTRIES_12 = C.ROOT / "results" / "exp_011_industries_momentum_12"
 
 START_MONEY = 10_000
 FINAL_CHECK = pd.Timestamp("2024-01-02")                     # the day between the two runs
@@ -313,6 +314,18 @@ def winners_staircase(yearly_return: pd.Series) -> Figure:
     return fig
 
 
+def longer_momentum(sharpe: pd.Series, headline: str) -> Figure:
+    """Ridge beside momentum over 12 and over 6 months on the industry groups: the Sharpe ratio, in plain words.
+    The title is the headline of experiment 11, which the same ratios decide."""
+    names = {"Ridge (20 bps)": "Ridge", "Momentum, 12 months (with costs)": "12-month\nmomentum",
+             "Momentum (with costs)": "6-month\nmomentum", "Equal weight (with costs)": "Every group\nequally"}
+    fig, ax = new_chart(headline.rstrip("."), "What each earned above cash for every 1% of ups and downs:\n"
+                                              "US industries after trading costs, 1950 to 1999",
+                        box=(0.03, 0.13, 0.94, 0.62))
+    bars(ax, sharpe[list(names)].set_axis(list(names.values())), [BLUE, GREY, GREY, GREY], "{:.2f}%")
+    return fig
+
+
 def by_decade(scores: pd.DataFrame, headline: str) -> Figure:
     """Ridge's average monthly score in each decade, with its 90% range. The title is the headline of the final
     run, which covers the decades from 2000 on."""
@@ -371,6 +384,7 @@ def main() -> None:
     decades = pd.read_csv(INDUSTRIES_FINAL / "by_decade.csv", index_col=["model", "decade"])
     gap = pd.read_csv(INDUSTRIES_FINAL / "winners_minus_losers.csv", index_col="month")["gap"]
     periods = pd.read_csv(INDUSTRIES_FINAL / "momentum_by_period.csv", index_col="period")
+    longer = pd.read_csv(INDUSTRIES_12 / "stats.csv", index_col="strategy")["sharpe"]
     about = snapshot(EXPLAIN)
     bets_end, pickers_end = (f"{pd.Timestamp(about[end]):%B %Y}" for end in ("bet_last_day", "last_month"))
     winners = [pd.Series(ridge["fifths_before_costs"])
@@ -384,6 +398,7 @@ def main() -> None:
                 "random_pickers": random_pickers(pickers, luck, pickers_end),
                 "what_ridge_learned": what_ridge_learned(weights),
                 "winners_1950_1999": winners_staircase(industries["Ridge"]),
+                "longer_momentum": longer_momentum(longer, snapshot(INDUSTRIES_12)["headline"]),
                 "by_decade": by_decade(decades.loc["Ridge"], snapshot(INDUSTRIES_FINAL)["headline"]),
                 "momentum_line": momentum_line(gap, periods)}
     DOCS.mkdir(exist_ok=True)

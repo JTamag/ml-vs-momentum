@@ -29,7 +29,12 @@ how much more the large US companies that had risen most earned than those that 
 since 1927 (momentum, from Kenneth French). It is saved before it is printed, so a crash after seeing it
 cannot allow a second run.
 
+Experiment 11 asks if ridge's lead over momentum in 1950 to 1999 was only a longer memory: ridge leaned most on
+the last 12 months, and the momentum it beat looks back 6. So momentum over 12 months goes through the same
+months, delay and costs, and is held against the daily returns that experiment 9 saved.
+
 Run: python industries.py               1950 to 1999; every run is saved as the next numbered experiment
+     python industries.py --momentum-12 1950 to 1999: momentum over 12 months against experiment 9 (a new number)
      python industries.py --rehearsal   the final run's code on 1998 and 1999, to catch a crash before the
                                         real one; saved to results/industries_final_rehearsal/ (ignored by git)
      python industries.py --final       January 2000 to October 2026, run once; refuses if git has
@@ -68,6 +73,8 @@ BLOCK_MONTHS = 6                                             # the 90% ranges of
 TOP_N = 10
 MAIN = "Ridge"                                               # the only model that decides the headline
 MARKET = "Buy & hold the average of all groups"
+LOOKBACK_12 = 252 - C.SKIP                                   # 12 months without the last one, like the input ret_12m
+LONGER = "Momentum, 12 months (with costs)"
 
 
 def load_groups(*, final: bool = False) -> pd.DataFrame:
@@ -80,13 +87,17 @@ def load_groups(*, final: bool = False) -> pd.DataFrame:
     return returns if final else returns.loc[:OPEN_UNTIL]
 
 
+def as_prices(returns: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
+    """The groups' prices, where a missing day counts as 0%, and the market: the plain average of all groups."""
+    return 100 * (1 + returns).cumprod().ffill(), 100 * (1 + returns.mean(axis=1)).cumprod()
+
+
 def study(returns: pd.DataFrame, cash: pd.Series, first: str, last: str, end: str,
           models=tuple(WF.MODELS)) -> dict:
     """The models and the simple strategies on the groups' daily returns, for the decisions from first to
     last. The portfolios are held until end. The last decision is scored only if the returns go on a little
     longer, because its result is known on the close after the next decision day."""
-    prices = 100 * (1 + returns).cumprod().ffill()                # a missing day counts as 0%
-    market = 100 * (1 + returns.mean(axis=1)).cumprod()
+    prices, market = as_prices(returns)
     no_volume = pd.DataFrame(np.nan, index=prices.index, columns=prices.columns)
     decisions = WF.decision_days(prices.index, TRAIN_START)
     allowed = WF.eligible(prices, None, decisions)
@@ -170,6 +181,82 @@ def final_part(out: dict, first: str, gap: pd.Series) -> dict:
             "momentum_by_period": momentum_by_period(gap)}
 
 
+def headline_12(ranges: pd.DataFrame) -> str:
+    """The sentence for experiment 11, fixed before any result: from the 90% range of ridge's Sharpe ratio minus
+    that of momentum over 12 months."""
+    ridge = ranges[(ranges["strategy"] == f"{MAIN} ({C.COST_BPS_PER_SIDE} bps)") & (ranges["versus"] == LONGER)]
+    low, high = ridge[["sharpe_low", "sharpe_high"]].iloc[0]
+    if low > 0:
+        return "Ridge beat 12-month momentum too."
+    return "12-month momentum beat ridge." if high < 0 else "12-month momentum kept up with ridge."
+
+
+def momentum_12(returns: pd.DataFrame, cash: pd.Series, first: str, last: str, end: str,
+                saved: pd.DataFrame, scores: pd.DataFrame) -> dict:
+    """Momentum over 12 months on the same groups, months, delay and costs as experiment 9, against the daily
+    returns and the monthly scores it saved. Its two simple strategies are worked out again: if they are not the
+    saved ones, the file or the code has changed, and the two runs cannot be compared."""
+    prices, market = as_prices(returns)
+    options = dict(first_decision=first, cash=cash, top_n=TOP_N)
+    again, table = B.run(prices.loc[:end], None, market, **options)
+    longer, longer_table = B.run(prices.loc[:end], None, market, **options, lookback=LOOKBACK_12)
+    again = again[[B.MOMENTUM, B.EQUAL_WEIGHT]]
+    if not np.allclose(again, saved[again.columns].reindex(again.index), rtol=0, atol=1e-7):     # saved with 8 digits
+        raise ValueError(f"momentum and equal weight are not those of {EXPERIMENT}: the file or the code has changed")
+    models = [f"{label} ({C.COST_BPS_PER_SIDE} bps)" for label in scores]
+    daily = saved[models].join(longer[B.MOMENTUM].rename(LONGER)).join(again)
+    stats = pd.concat([pd.DataFrame({name: B.perf_stats(daily[name], cash=cash) for name in models}).T,
+                       longer_table.loc[["Momentum (no costs)", B.MOMENTUM]].set_axis(
+                           ["Momentum, 12 months (no costs)", LONGER]),
+                       table.loc[again.columns]])
+    pairs = [*((name, LONGER) for name in models), (LONGER, B.MOMENTUM), (LONGER, B.EQUAL_WEIGHT)]
+    ranges = pd.concat([I.comparison_table(daily, one, [other], resamples=I.RESAMPLES, cash=cash)
+                        for one, other in pairs], ignore_index=True)
+
+    # The score: the order of the input ret_12m alone, for the same groups and months as the models
+    decisions = WF.decision_days(prices.index, TRAIN_START)
+    allowed = WF.eligible(prices, None, decisions)
+    labels = WF.rank_scale(WF.forward_returns(prices, decisions), allowed)
+    signal = B.momentum_signal(prices, LOOKBACK_12, C.SKIP)
+    tests = decisions[(decisions >= first) & (decisions <= last)]
+    order = pd.DataFrame({d: F.scaled_ranks(signal.loc[d, allowed.loc[d]]) for d in tests}).T
+    alone = WF.monthly_scores(order, labels)
+    ahead = pd.DataFrame({label: I.mean_range(scores[label] - alone, BLOCK_MONTHS, I.RESAMPLES, I.SEED)
+                          for label in scores}, index=["ahead", "low", "high"]).T
+    return {"daily": daily.rename_axis("date"), "stats": stats, "ranges": ranges,
+            "scores": scores.assign(**{"12-month momentum": alone}),
+            "ahead": ahead.rename_axis("model"), "headline": headline_12(ranges)}
+
+
+def report_12(out: dict) -> str:
+    """The text of experiment 11 to print and save."""
+    percent, days = "{:.1%}".format, out["daily"].index
+    return "\n".join([
+        "Was ridge's lead over momentum only a longer memory? Momentum over 12 months, skipping the last one, on the "
+        "49 industry groups",
+        f"Period: {days[0].date()} to {days[-1].date()}, {len(out['scores'])} decisions | top {TOP_N} | cost "
+        f"{C.COST_BPS_PER_SIDE} bps per side",
+        f"Ridge and LightGBM are the daily returns saved by {EXPERIMENT}; the 6-month momentum and equal weight came "
+        "out the same again",
+        f"Sharpe: {D.CASH_NOTE}",
+        "",
+        out["stats"].to_string(na_rep="", formatters={"CAGR": percent, "Vol": percent, "Sharpe": "{:.2f}".format,
+                                                      "MaxDD": percent, "Turnover/yr": "{:.1f}x".format}),
+        "",
+        f"Differences after costs, with 90% ranges ({I.RESAMPLES:,} resamples of {I.BLOCK_DAYS}-day blocks, "
+        f"seed {I.SEED}):",
+        *(f"  {r.strategy} vs {r.versus}: Sharpe {r.sharpe_diff:+.2f} [{r.sharpe_low:+.2f}, {r.sharpe_high:+.2f}], "
+          f"yearly return {r.cagr_diff:+.1%} [{r.cagr_low:+.1%}, {r.cagr_high:+.1%}]"
+          for r in out["ranges"].itertuples()),
+        "",
+        "Score (rank correlation with what happened next, each month, averaged): "
+        + ", ".join(f"{name} {score:+.3f}" for name, score in out["scores"].mean().items()),
+        *(f"  {r.Index} minus 12-month momentum: {r.ahead:+.3f} [{r.low:+.3f}, {r.high:+.3f}] (blocks of "
+          f"{BLOCK_MONTHS} months)" for r in out["ahead"].itertuples()),
+        "",
+        f"Headline, worded before the run: {out['headline']}"])
+
+
 def report(out: dict, opening: str = "") -> str:
     """The text to print and save. The final run and its rehearsal add an opening line and their own part."""
     percent, days = "{:.1%}".format, out["daily"].index
@@ -219,6 +306,43 @@ def report(out: dict, opening: str = "") -> str:
     return "\n".join(lines)
 
 
+def about_the_data(source: str) -> dict:
+    """The settings that every run on the groups saves: the data and what is held."""
+    return {
+        "universe": "49 industry groups of US stocks from Kenneth French's website, value-weighted, each from its "
+                    "first return on",
+        "membership_commit": None,
+        "benchmark": "the plain average of all groups, each day",
+        "data_file": GROUPS_URL.rsplit("/", 1)[-1], "data_file_version": source.splitlines()[0],
+        "top_n": TOP_N, "sharpe": D.CASH_NOTE}
+
+
+def run_momentum_12() -> None:
+    """Experiment 11 on the real returns, 1950 to 1999: saved as the next numbered experiment, then printed."""
+    returns, source, folder = load_groups(), D.french_text(GROUPS_URL), E.RESULTS / EXPERIMENT
+    saved, scores = (pd.read_csv(folder / f"{file}.csv", index_col=0, parse_dates=True)
+                     for file in ("daily_returns", "monthly_scores"))
+    first, last, end = TEST
+    out = momentum_12(returns, D.daily_cash(returns.index), first, last, end, saved, scores)
+    text = report_12(out)
+    settings = about_the_data(source) | {
+        "headline_model": MAIN, "headline": out["headline"], "compared_with": EXPERIMENT,
+        "lookback_days": LOOKBACK_12, "first_decision": first, "last_decision": last,
+        "average_scores": out["scores"].mean().round(4).to_dict(),
+        "known_limitations": [
+            "trading cost far more than 20 bps in these years, and nobody could easily buy a whole industry",
+            "these years had been looked at before (experiment 9), and the question came from its result",
+            "the years from 2000 on were for one run only, so 12-month momentum is not tried on them"]}
+    E.save_run("industries_momentum_12", out["stats"], console_text=text,
+               note="industry groups, 1950-1999: momentum over 12 months instead of 6, against experiment 9",
+               period=(out["daily"].index[0], out["daily"].index[-1]), data_dates=(returns.index[0], returns.index[-1]),
+               comparison=out["ranges"], extra=settings,
+               tables={"daily_returns": out["daily"], "monthly_scores": out["scores"],
+                       "score_differences": out["ahead"]},
+               fingerprint=hashlib.sha256(source.encode()).hexdigest()[:12])
+    print("\n" + text)                                  # saved before it is shown
+
+
 def run_and_save(first: str, last: str, end: str, note: str, folder=None, opening: str = "",
                  final: bool = False) -> None:
     """The study on the real returns, for the decisions from first to last: saved, then printed.
@@ -237,13 +361,7 @@ def run_and_save(first: str, last: str, end: str, note: str, folder=None, openin
         out |= final_part(out, first, gap)
     text, models = report(out, opening), out["models"]
     retrained = [d.date().isoformat() for d in out["retrained"]]
-    settings = {
-        "universe": "49 industry groups of US stocks from Kenneth French's website, value-weighted, each from its "
-                    "first return on",
-        "membership_commit": None,
-        "benchmark": "the plain average of all groups, each day",
-        "data_file": GROUPS_URL.rsplit("/", 1)[-1], "data_file_version": source.splitlines()[0],
-        "top_n": TOP_N, "sharpe": D.CASH_NOTE,
+    settings = about_the_data(source) | {
         "headline_model": MAIN, "headline": out.get("headline", models[MAIN]["verdict"]),
         "verdicts": {label: m["verdict"] for label, m in models.items()},
         "inputs": F.INPUTS, "blank_inputs": ["trading_value", "volume_trend"],
@@ -279,6 +397,7 @@ def main(argv=None) -> None:
     parser.add_argument("--note", default="49 industry groups instead of stocks: ridge and LightGBM unchanged, "
                                           "top 10, 1950-1999", help="one line: what this numbered experiment is")
     which = parser.add_mutually_exclusive_group()
+    which.add_argument("--momentum-12", action="store_true", help="momentum over 12 months against experiment 9")
     which.add_argument("--rehearsal", action="store_true", help="the final run's code on 1998 and 1999")
     which.add_argument("--final", action="store_true", help="January 2000 to October 2026, run once")
     args = parser.parse_args(argv)
@@ -294,6 +413,8 @@ def main(argv=None) -> None:
     elif args.rehearsal:
         run_and_save(*REHEARSAL, "industry groups, rehearsal of the final run on 1998 and 1999",
                      E.RESULTS / "industries_final_rehearsal", "REHEARSAL of the final run, on 1998 and 1999")
+    elif args.momentum_12:
+        run_momentum_12()
     else:
         run_and_save(*TEST, args.note)
 

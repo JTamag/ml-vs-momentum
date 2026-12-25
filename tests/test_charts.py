@@ -240,6 +240,22 @@ def test_the_industry_staircase_is_blue_and_its_title_follows_the_numbers():
     assert title["not rising"] == title["falling"] == "Ridge's favourite industries did not rise most"
 
 
+@pytest.mark.parametrize("headline", ["Ridge beat 12-month momentum too.", "12-month momentum kept up with ridge.",
+                                      "12-month momentum beat ridge."])
+def test_ridge_stands_beside_both_kinds_of_momentum_and_the_title_is_the_headline(headline):
+    sharpe = pd.Series({"Equal weight (with costs)": 0.65, "Momentum, 12 months (no costs)": 0.99,
+                        "Ridge (20 bps)": 0.93, "LightGBM (20 bps)": 0.87, "Momentum (with costs)": 0.67,
+                        "Momentum, 12 months (with costs)": 0.7})
+    fig = CH.longer_momentum(sharpe, headline)
+    ax = fig.axes[0]
+    assert fig.texts[0].get_text() + "." == headline
+    assert numbers_on(fig) == ["0.93%", "0.70%", "0.67%", "0.65%"]                    # after costs, ridge first
+    assert [name.get_text() for name in ax.get_xticklabels()] == ["Ridge", "12-month\nmomentum", "6-month\nmomentum",
+                                                                  "Every group\nequally"]
+    assert [matplotlib.colors.to_hex(bar.get_facecolor()) for bar in ax.patches] == [CH.BLUE] + 3 * [CH.GREY]
+    assert_readable(fig, [*fig.texts, *ax.texts, *ax.get_xticklabels()])
+
+
 def made_up_decades(scores=(0.05, 0.13, 0.12, 0.07, 0.08, 0.03, 0.01, -0.02)):
     scores = pd.Series(scores, index=pd.Index([f"{year}s" for year in range(1950, 2030, 10)], name="decade"))
     return pd.DataFrame({"months": 120, "score": scores, "low": scores - 0.05, "high": scores + 0.04})
@@ -283,7 +299,7 @@ def test_momentums_line_adds_up_every_months_gap_and_its_title_follows_the_numbe
 
 def test_the_pictures_are_drawn_from_the_saved_results(tmp_path, monkeypatch, capsys):
     for name in ("RETURNS", "RETURNS_FINAL", "REPLAY", "DANGER", "DANGER_FINAL", "EXPLAIN", "INDUSTRIES",
-                 "INDUSTRIES_FINAL"):
+                 "INDUSTRIES_FINAL", "INDUSTRIES_12"):
         (tmp_path / name).mkdir()
         monkeypatch.setattr(CH, name, tmp_path / name)
     monkeypatch.setattr(CH, "DOCS", tmp_path / "docs")
@@ -315,6 +331,11 @@ def test_the_pictures_are_drawn_from_the_saved_results(tmp_path, monkeypatch, ca
     decades = pd.concat({"LightGBM": made_up_decades([0.4] * 8), "Ridge": made_up_decades([0.1] * 8)}, names=["model"])
     decades.to_csv(tmp_path / "INDUSTRIES_FINAL" / "by_decade.csv")
     (tmp_path / "INDUSTRIES_FINAL" / "config_snapshot.json").write_text('{"headline": "The edge is gone."}', "utf-8")
+    strategies = ["Ridge (20 bps)", "Momentum, 12 months (with costs)", "Momentum (with costs)",
+                  "Equal weight (with costs)"]
+    pd.DataFrame({"strategy": strategies, "cagr": 0.9, "sharpe": [0.4, 0.3, 0.2, 0.1]}).to_csv(
+        tmp_path / "INDUSTRIES_12" / "stats.csv", index=False)
+    (tmp_path / "INDUSTRIES_12" / "config_snapshot.json").write_text('{"headline": "Ridge beat it."}', "utf-8")
     gap = pd.DataFrame({"month": ["1999-11", "1999-12", "2000-01"], "gap": [0.03, 0.01, 0.02]})
     gap.to_csv(tmp_path / "INDUSTRIES_FINAL" / "winners_minus_losers.csv", index=False)
     pd.DataFrame({"period": ["1927 to 1999", "since 2000"], "points": 1.0, "low": -1.0, "high": 2.0}).to_csv(
@@ -325,6 +346,8 @@ def test_the_pictures_are_drawn_from_the_saved_results(tmp_path, monkeypatch, ca
     monkeypatch.setattr(CH, "winners_staircase", lambda one: drawn_from.append(one) or staircase(one))
     decade_bars, given = CH.by_decade, []
     monkeypatch.setattr(CH, "by_decade", lambda *both: given.extend(both) or decade_bars(*both))
+    longer, eleven = CH.longer_momentum, []
+    monkeypatch.setattr(CH, "longer_momentum", lambda *both: eleven.extend(both) or longer(*both))
     main_picture, four = CH.main_picture, []
     monkeypatch.setattr(CH, "main_picture", lambda *both: four.extend(itertools.chain(*both)) or main_picture(*both))
     ends = {}
@@ -335,13 +358,14 @@ def test_the_pictures_are_drawn_from_the_saved_results(tmp_path, monkeypatch, ca
     CH.main()
     drawn = sorted((tmp_path / "docs").iterdir())
     assert [p.name for p in drawn] == ["by_decade.png", "danger_2013_2023.png", "danger_two_periods.png",
-                                       "hidden_bet.png", "main.png", "momentum_line.png", "random_pickers.png",
-                                       "ten_thousand.png", "three_month_pattern.png", "what_ridge_learned.png",
-                                       "winners_1950_1999.png"]
+                                       "hidden_bet.png", "longer_momentum.png", "main.png", "momentum_line.png",
+                                       "random_pickers.png", "ten_thousand.png", "three_month_pattern.png",
+                                       "what_ridge_learned.png", "winners_1950_1999.png"]
     assert all(p.read_bytes().startswith(b"\x89PNG") for p in drawn)
     assert [set(shown) for shown in four] == [{0.11}, {0.12}, {0.2}, {0.3}]      # ridge's winners, then danger
     assert [set(shown) for shown in drawn_from] == [{0.2}, {0.3}, {0.1}]         # old years, newest years, ridge
     assert ends == {"hidden_bet": "October 2026", "random_pickers": "September 2026"}
     assert set(given[0]["score"]) == {0.1} and given[1] == "The edge is gone."   # ridge's decades
+    assert eleven[0][strategies].tolist() == [0.4, 0.3, 0.2, 0.1] and eleven[1] == "Ridge beat it."
     ridge = 10_000 * (1 + after_costs["Ridge"]).prod()
     assert f"${ridge:,.0f}" in capsys.readouterr().out

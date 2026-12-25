@@ -345,6 +345,125 @@ def test_the_test_years_are_those_fixed_in_the_plan():
     assert IND.REHEARSAL == ("1997-12-31", "1999-11-30", "1999-12-31") and IND.BLOCK_MONTHS == 6
 
 
+# Experiment 11: momentum over 12 months against experiment 9
+
+def eleven(returns, nine):
+    """Experiment 11 on the short test years, against a made-up experiment 9."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(I, "RESAMPLES", 100)
+        return IND.momentum_12(returns.loc[:IND.OPEN_UNTIL], CASH, *SHORT, nine["daily"], nine["scores"])
+
+
+@pytest.fixture(scope="module")
+def longer(planted):
+    return eleven(*planted)
+
+
+def test_12_month_momentum_holds_the_ten_that_rose_most_up_to_a_month_ago_beside_the_saved_returns(planted, longer):
+    returns, nine = planted
+    prices = prices_by_hand(returns)
+    rose = (prices.shift(21) / prices.shift(252) - 1).loc[nine["scores"].index]
+    expected = by_hand(prices, {d: rose.loc[d].nlargest(10).index for d in rose.index})
+    daily = longer["daily"]
+    assert list(daily.columns) == ["Ridge (20 bps)", "LightGBM (20 bps)", IND.LONGER, B.MOMENTUM, B.EQUAL_WEIGHT]
+    pd.testing.assert_series_equal(daily[IND.LONGER], expected, check_names=False, check_freq=False)
+    assert not np.allclose(daily[IND.LONGER], daily[B.MOMENTUM])
+    others = daily.columns.drop(IND.LONGER)
+    pd.testing.assert_frame_equal(daily[others], nine["daily"][others])
+    inputs = F.raw_inputs(prices, returns * np.nan, prices["G01"], rose.index)      # it is one of the models' inputs
+    np.testing.assert_allclose(inputs["ret_12m"], B.momentum_signal(prices, IND.LOOKBACK_12, 21).loc[rose.index])
+
+
+def test_its_score_uses_the_groups_and_months_of_the_models_and_a_new_group_sits_in_the_middle(planted, longer):
+    returns, nine = planted
+    prices, scores = prices_by_hand(returns), longer["scores"]
+    assert list(scores.columns) == ["Ridge", "LightGBM", "12-month momentum"] and len(scores) == 24
+    pd.testing.assert_frame_equal(scores[["Ridge", "LightGBM"]], nine["scores"])
+    d, e = pd.Timestamp("1998-12-31"), pd.Timestamp("1999-01-29")
+    rose = (prices.shift(21) / prices.shift(252) - 1).loc[d]
+    assert rose.isna().sum() == 1                               # G19 started in June 1998
+    places = ((rose.rank() - 1) / (len(rose) - 2) - 0.5).fillna(0)
+    earned = prices.shift(-1).loc[e] / prices.shift(-1).loc[d]
+    assert scores.loc[d, "12-month momentum"] == pytest.approx(places.rank().corr(earned.rank()))
+    for label in ("Ridge", "LightGBM"):
+        ahead = longer["ahead"].loc[label]
+        assert ahead["ahead"] == pytest.approx((scores[label] - scores["12-month momentum"]).mean())
+        assert ahead["low"] < ahead["ahead"] < ahead["high"]
+
+
+def test_its_table_and_ranges_compare_after_costs_and_over_cash(longer):
+    daily, stats, ranges = (longer[name] for name in ("daily", "stats", "ranges"))
+    assert stats.index.tolist() == ["Ridge (20 bps)", "LightGBM (20 bps)", "Momentum, 12 months (no costs)", IND.LONGER,
+                                    B.MOMENTUM, B.EQUAL_WEIGHT]
+    over = daily.sub(CASH.loc[daily.index], axis=0)
+    sharpe = over.mean() / over.std() * np.sqrt(252)
+    assert stats.loc[sharpe.index, "Sharpe"].tolist() == pytest.approx(sharpe.tolist())
+    assert stats.loc["Momentum, 12 months (no costs)", "CAGR"] > stats.loc[IND.LONGER, "CAGR"]
+    assert stats.loc[[IND.LONGER, B.MOMENTUM], "Turnover/yr"].gt(0).all() and np.isnan(stats["Turnover/yr"].iloc[0])
+    assert ranges[["strategy", "versus"]].to_numpy().tolist() == [
+        ["Ridge (20 bps)", IND.LONGER], ["LightGBM (20 bps)", IND.LONGER], [IND.LONGER, B.MOMENTUM],
+        [IND.LONGER, B.EQUAL_WEIGHT]]
+    for r in ranges.itertuples():
+        assert r.sharpe_diff == pytest.approx(sharpe[r.strategy] - sharpe[r.versus])
+    assert longer["headline"] == IND.headline_12(ranges)
+
+
+@pytest.mark.parametrize("low, high, sentence", [
+    (0.01, 0.30, "Ridge beat 12-month momentum too."), (0.0, 0.30, "12-month momentum kept up with ridge."),
+    (-0.10, 0.20, "12-month momentum kept up with ridge."), (-0.20, 0.0, "12-month momentum kept up with ridge."),
+    (-0.20, -0.01, "12-month momentum beat ridge.")])
+def test_ridge_against_12_month_momentum_alone_decides_the_sentence_written_before_the_run(low, high, sentence):
+    ranges = pd.DataFrame([["LightGBM (20 bps)", IND.LONGER, 0.5, 0.9], ["Ridge (20 bps)", B.MOMENTUM, -0.9, -0.5],
+                           ["Ridge (20 bps)", IND.LONGER, low, high], [IND.LONGER, B.MOMENTUM, 0.5, 0.9]],
+                          columns=["strategy", "versus", "sharpe_low", "sharpe_high"])
+    assert IND.headline_12(ranges) == sentence
+
+
+def test_other_saved_returns_than_those_of_the_same_file_and_code_are_refused(planted):
+    returns, nine = planted
+    for name in (B.MOMENTUM, B.EQUAL_WEIGHT):
+        other = nine["daily"].copy()
+        other.loc["1999-03-01", name] += 1e-5
+        with pytest.raises(ValueError, match="the file or the code has changed"):
+            eleven(returns, nine | {"daily": other})
+    with pytest.raises(ValueError, match="the file or the code has changed"):
+        eleven(returns, nine | {"daily": nine["daily"].drop(pd.Timestamp("1999-03-01"))})
+
+
+def test_experiment_11_is_saved_from_the_open_years_and_the_saved_run_before_it_is_shown(project, monkeypatch, capsys):
+    results, asked = project
+    monkeypatch.setattr(IND, "EXPERIMENT", "exp_001_industries")
+    IND.main(["--note", "stands for experiment 9"])
+    before = {p.name: p.read_bytes() for p in (results / "exp_001_industries").iterdir()}
+    capsys.readouterr()
+    save_run, shown = E.save_run, []
+
+    def save_and_note_what_was_shown(*args, **kwargs):
+        save_run(*args, **kwargs)
+        shown.append(capsys.readouterr().out)
+
+    monkeypatch.setattr(E, "save_run", save_and_note_what_was_shown)
+    IND.main(["--momentum-12"])
+    folder = results / "exp_002_industries_momentum_12"
+    assert asked == [("groups", False)] * 2 and len(shown) == 1 and "Headline" not in shown[0]
+    assert {p.name for p in folder.iterdir()} == {"config_snapshot.json", "output.txt", "stats.csv", "comparison.csv",
+                                                   "daily_returns.csv", "monthly_scores.csv", "score_differences.csv"}
+    printed, saved = capsys.readouterr().out, (folder / "output.txt").read_text(encoding="utf-8")
+    assert saved in printed and "Period: 1998-01-02 to 1999-12-31, 24 decisions | top 10 | cost 20 bps" in saved
+    snapshot = json.loads((folder / "config_snapshot.json").read_text(encoding="utf-8"))
+    assert [snapshot[k] for k in ("lookback_days", "skip_days", "top_n", "delay_days")] == [231, 21, 10, 2]
+    assert (snapshot["compared_with"], snapshot["data_end"]) == ("exp_001_industries", "2000-01-31")
+    assert f"Headline, worded before the run: {snapshot['headline']}" in saved
+    runs = pd.read_csv(results / "runs.csv")
+    assert runs["name"].tolist() == ["exp_001_industries", "exp_002_industries_momentum_12"]
+    assert runs["data_fingerprint"].nunique() == 1 and "12 months instead of 6" in runs["note"].iloc[1]
+    for file in folder.iterdir():                                                    # nothing about the stocks
+        assert not re.search(r"SPY|S&P|890 index", file.read_text(encoding="utf-8")), file.name
+    assert {p.name: p.read_bytes() for p in (results / "exp_001_industries").iterdir()} == before
+    with pytest.raises(SystemExit):
+        IND.main(["--momentum-12", "--final"])                                       # one or the other
+
+
 # The final run and its rehearsal
 
 @pytest.mark.parametrize("lows, t_stat, sentence", [
