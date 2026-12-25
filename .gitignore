@@ -16,11 +16,19 @@ results/coverage/
 *.joblib
 
 # scratch output, overwritten on every run
-figures/
+/figures/
 results/final_check_rehearsal/
 results/danger_final_rehearsal/
 results/industries_final_rehearsal/
 results/with_financials_final_rehearsal/
+
+# what LaTeX leaves behind
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.synctex.gz
 
 # editor / OS
 .vscode/

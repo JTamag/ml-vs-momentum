@@ -2,6 +2,8 @@
 
 *I built this with AI help to learn quantitative research, a field I'd never touched before.*
 
+[Paper: in progress](paper/)
+
 From 2013 to November 2026, machine learning showed no sign of knowing which S&P 500 stocks would
 rise the most, but it could tell which ones would swing the most, a little better than a simple
 guess.
@@ -464,6 +466,7 @@ Everything else:
                     1950 to 1999, ridge beside 12-month momentum, how well it ranked industries in each
                     decade, what momentum has paid since 1927, and ridge without and with company financials in
                     both periods
+- `paper/`          the paper, in progress
 - `reference/`      membership files from [fja05680/sp500](https://github.com/fja05680/sp500) (MIT), `symbols.csv`,
                     `sec_registrants.csv` (who files each company's reports with the SEC) and `sec_check.csv`
                     (40 random yearly reports beside the printed ones: 37 have all four figures right)
