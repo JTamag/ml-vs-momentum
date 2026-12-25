@@ -1,0 +1,52 @@
+Why picking winners fails: what ridge and LightGBM were really doing. Nothing is trained here.
+
+1. The hidden bet: each model's daily return minus equal weight, split into known styles
+3,477 days, 2013-01-03 to 2026-10-30. Points a year are average days times 252, not compounded, so that they add up.
+A weight above zero is a bet on that style, below zero a bet against it. Real: the 90% range leaves out
+zero (for a style, the range of its weight; 10,000 resamples of 21-day blocks, seed 0).
+
+Ridge
+                                            weight      points a year real
+part                                                                      
+Whole market                  +0.11 [+0.09, +0.14]  +1.5 [+0.7, +2.5]  yes
+Small companies               +0.03 [-0.02, +0.07]  -0.1 [-0.3, +0.1]   no
+Cheap companies               +0.05 [-0.03, +0.12]  -0.0 [-0.5, +0.2]   no
+Profitable companies          -0.05 [-0.09, +0.00]  -0.1 [-0.3, +0.1]   no
+Companies that invest little  -0.14 [-0.24, -0.04]  +0.1 [-0.5, +0.6]  yes
+Recent winners                -0.13 [-0.18, -0.08]  -0.5 [-1.4, +0.4]  yes
+Unexplained                                         -1.4 [-4.5, +2.0]   no
+Extra trading costs                                 -2.8 [-2.9, -2.7]  yes
+Total                                               -3.2 [-6.7, +0.5]   no
+
+LightGBM
+                                            weight      points a year real
+part                                                                      
+Whole market                  +0.07 [+0.04, +0.09]  +1.0 [+0.4, +1.6]  yes
+Small companies               -0.01 [-0.04, +0.03]  +0.0 [-0.1, +0.1]   no
+Cheap companies               +0.03 [-0.05, +0.09]  -0.0 [-0.4, +0.2]   no
+Profitable companies          +0.02 [-0.02, +0.06]  +0.0 [-0.1, +0.1]   no
+Companies that invest little  -0.07 [-0.14, +0.00]  +0.0 [-0.2, +0.4]   no
+Recent winners                -0.13 [-0.19, -0.07]  -0.5 [-1.5, +0.4]  yes
+Unexplained                                         -2.2 [-5.1, +0.8]   no
+Extra trading costs                                 -3.4 [-3.5, -3.3]  yes
+Total                                               -5.1 [-8.2, -2.0]  yes
+
+2. Against luck: 1,000 pickers draw 50 of each month's members at random (seed 0)
+166 months, decided from 2012-12-31 to 2026-09-30, before costs.
+The middle picker made 12.7% a year, and 9 in 10 made between 10.9% and 14.5%.
+  Ridge: 11.4% a year, more than 118 of the 1,000 pickers
+  LightGBM: 10.4% a year, more than 10 of the 1,000 pickers
+  Momentum: 14.6% a year, more than 960 of the 1,000 pickers
+
+3. What ridge learned: its weight on each input, every December
+retrained       2012   2013   2014   2015   2016   2017   2018   2019   2020   2021   2022   2023   2024   2025
+ret_12m       +0.027 +0.036 +0.032 +0.041 +0.021 +0.021 +0.015 +0.009 +0.008 -0.003 -0.000 +0.001 +0.006 +0.005
+ret_6m        -0.038 -0.042 -0.035 -0.036 -0.019 -0.017 -0.013 -0.011 -0.006 +0.000 -0.005 -0.003 -0.004 -0.001
+ret_3m        -0.021 -0.018 -0.016 -0.016 -0.019 -0.018 -0.010 -0.016 -0.021 -0.017 -0.013 -0.017 -0.021 -0.022
+ret_1m        -0.017 -0.018 -0.015 -0.024 -0.021 -0.024 -0.022 -0.031 -0.025 -0.020 -0.019 -0.021 -0.018 -0.017
+volatility    -0.009 -0.011 -0.011 -0.018 -0.015 -0.022 -0.026 -0.022 -0.021 -0.021 -0.020 -0.022 -0.021 -0.017
+beta          +0.006 +0.017 +0.011 +0.014 +0.015 +0.021 +0.016 +0.017 +0.024 +0.030 +0.021 +0.023 +0.025 +0.023
+max_gain      -0.009 +0.001 +0.005 +0.007 +0.002 -0.003 +0.002 +0.003 +0.000 -0.004 -0.004 -0.001 -0.002 +0.001
+from_high     +0.003 +0.005 +0.003 +0.012 +0.006 +0.007 +0.003 +0.013 +0.011 +0.009 +0.007 +0.009 +0.010 +0.011
+trading_value -0.016 -0.014 -0.011 -0.014 -0.013 -0.010 -0.007 -0.006 -0.005 -0.006 -0.005 -0.004 -0.003 -0.000
+volume_trend  +0.002 -0.000 -0.007 -0.002 +0.001 +0.002 +0.003 +0.002 +0.002 +0.005 +0.005 +0.004 +0.002 +0.001

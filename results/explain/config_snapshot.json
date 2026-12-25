@@ -1,0 +1,34 @@
+{
+  "bet_first_day": "2013-01-03",
+  "bet_last_day": "2026-10-30",
+  "bet_days": 3477,
+  "factor_files": [
+    "F-F_Research_Data_5_Factors_2x3_daily_CSV.zip",
+    "F-F_Momentum_Factor_daily_CSV.zip"
+  ],
+  "styles": {
+    "Mkt-RF": "Whole market",
+    "SMB": "Small companies",
+    "HML": "Cheap companies",
+    "RMW": "Profitable companies",
+    "CMA": "Companies that invest little",
+    "Mom": "Recent winners"
+  },
+  "block_days": 21,
+  "resamples": 10000,
+  "range_seed": 0,
+  "first_decision": "2012-12-31",
+  "last_decision": "2026-09-30",
+  "last_month": "2026-10",
+  "months": 166,
+  "pickers": 1000,
+  "picker_seed": 0,
+  "top_n": 50,
+  "ridge_weights_from": [
+    "exp_004_ridge",
+    "final_check"
+  ],
+  "run_date": "2026-12-24",
+  "git_commit": "f25e44f",
+  "data_fingerprint": "7750f3d40b40"
+}

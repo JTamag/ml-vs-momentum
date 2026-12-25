@@ -1,0 +1,4 @@
+strategy,yearly_return,pickers_beaten
+Ridge,0.11389889,118
+LightGBM,0.10357005,10
+Momentum,0.14608033,960

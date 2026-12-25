@@ -196,10 +196,11 @@ GitHub Actions runs them on every push.
 - `charts.py`       draws the pictures from the saved results, all in one style (no prices needed)
 - `experiment.py`   experiment tracking and snapshot saving
 - `log.md`          every idea tried, its result and whether it was kept
-- `results/`        saved runs, `runs.csv`, the final check, the final run for danger and the replay's daily
-                    results
+- `results/`        saved runs, `runs.csv`, the final check, the final run for danger, the replay's daily
+                    results and the three answers of `explain.py`
 - `docs/`           the coverage chart and the pictures from `charts.py`: what $10,000 became with each
-                    strategy, how much the stocks in each danger group swung, and the three-month pattern
+                    strategy, how much the stocks in each danger group swung, the three-month pattern,
+                    the models' hidden bets, the 1,000 random pickers and what ridge learned
 
 ## Known limitations
 - 49 of 890 member companies have no free price data, mostly ones that left in 2008-2010
