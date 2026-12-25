@@ -1,5 +1,7 @@
 # Can machine learning pick winning stocks?
 
+*I built this with AI help to learn quantitative research, a field I'd never touched before.*
+
 From 2013 to November 2026, machine learning showed no sign of knowing which S&P 500 stocks would
 rise the most, but it could tell which ones would swing the most, a little better than a simple
 guess.
@@ -148,8 +150,10 @@ stocks, chosen every month):
 - **The final check points the same way, but is not proof.** Both models trailed equal weight again,
   but over less than three years the ranges are wide and just include zero, so bad luck cannot be
   ruled out. The 2013 to 2023 ranges are fully below zero.
-- **How small a gain could these tests see?** About 0.24 of Sharpe in 2013 to 2023 and 0.46 in 2024
-  to 2026. A smaller real improvement would show up as "no evidence".
+- **How small a gain could these tests see?** In 2013 to 2023, a gain in Sharpe of about 0.25 over
+  equal weight or 0.5 over momentum would show up four times out of five. In 2024 to 2026 it would
+  have to be about 0.7 or 1.25. These are estimates from the widths of the ranges above. A smaller
+  real improvement could easily show up as "no evidence".
 
 **Why the models fell behind** (`explain.py`, January 2013 to October 2026):
 - **No skill of their own.** Both models held stocks that move with the market more than average, and
@@ -372,7 +376,8 @@ GitHub Actions runs them on every push.
   the close, no market impact, no taxes.
 - Only price and volume inputs: no company fundamentals, no industry or size adjustment.
 - One portfolio design: monthly, equal weight, the top 50 stocks or the top 10 industries.
-- Eleven test years can only detect a fairly large improvement (about 0.24 of Sharpe).
+- Eleven test years can only detect a fairly large improvement: about 0.25 of Sharpe over equal
+  weight and 0.5 over momentum.
 - The first two experiments saw 2024-2026 for momentum and equal weight on the 40 stocks, so
   the final check is unseen for the models but not for those two ideas.
 - The danger ranking says which stocks will swing, not which way, and it is not a strategy: nothing
