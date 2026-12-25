@@ -112,7 +112,10 @@ def test_the_hidden_bets_carry_their_numbers_and_a_real_one_is_blue():
     for ax in fig.axes:
         colors = [matplotlib.colors.to_hex(bar.get_facecolor()) for bar in ax.patches]
         assert colors == [CH.BLUE, CH.GREY] * 4 + [CH.BLUE]
+        assert [text.get_color() for text in ax.texts] == [CH.BLUE, CH.SOFT_INK] * 4 + [CH.BLUE]
         assert ax.get_ylim()[0] > ax.get_ylim()[1]                              # the first part is on top
+        zero = ax.transData.transform((0, 0))[0]
+        assert not any(box.x0 <= zero <= box.x1 for box in boxes(fig, ax.texts))   # no number on the zero line
     assert left.get_xlim() == right.get_xlim()
     names = left.get_yticklabels()
     assert [name.get_text().replace("\n", " ") for name in names] == PARTS

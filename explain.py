@@ -16,7 +16,7 @@ results and picks, and ridge's weights) and answers three questions, in results/
 It is not an experiment, so it gets no number. The random pickers need every member's return in every
 month up to the end, so this script reads prices from 2024 on, like the replay.
 
-Run: python explain.py       about a minute; refuses if git has uncommitted changes
+Run: python explain.py       less than a minute; refuses if git has uncommitted changes
 """
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ SEED = 0
 def style_returns() -> pd.DataFrame:
     """What each style earned, on the days that both of Kenneth French's files have."""
     files = [D.parse_french_daily(D.french_text(D.FRENCH_FOLDER + name)) for name in FACTOR_FILES]
-    return pd.concat(files, axis=1)[list(STYLES)].rename(columns=STYLES).dropna()
+    return pd.concat(files, axis=1, join="inner")[list(STYLES)].rename(columns=STYLES).dropna()
 
 
 def hidden_bet(gap: pd.Series, extra_costs: pd.Series, styles: pd.DataFrame, chunk: int = 500) -> pd.DataFrame:

@@ -35,9 +35,10 @@ def made_up_bet(days=DAYS, seed=0):
 
 # The hidden bet
 
+@pytest.mark.filterwarnings("error")
 def test_the_styles_come_from_both_files_on_the_days_they_share(monkeypatch):
-    five = pd.DataFrame(0.01, index=DAYS[:4], columns=["Mkt-RF", "SMB", "HML", "RMW", "CMA", "RF"])
-    momentum = pd.DataFrame({"Mom   ": [0.02, -0.9999, 0.03, 0.04]}, index=DAYS[1:5])        # -99.99: missing
+    five = pd.DataFrame(0.01, index=DAYS[1:5], columns=["Mkt-RF", "SMB", "HML", "RMW", "CMA", "RF"])
+    momentum = pd.DataFrame({"Mom   ": [0.04, 0.02, -0.9999, 0.03]}, index=DAYS[:4])        # -99.99: missing
     files = dict(zip(X.FACTOR_FILES, (french_file(five), french_file(momentum))))
     monkeypatch.setattr(D, "french_text", lambda url: files[url.removeprefix(D.FRENCH_FOLDER)])
     styles = X.style_returns()

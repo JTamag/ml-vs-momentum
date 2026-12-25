@@ -175,8 +175,9 @@ def three_month_pattern(link: pd.Series) -> Figure:
 
 def hidden_bet(bets: pd.DataFrame, end: str) -> Figure:
     """Each model's gap to equal weight, split into its bets on known styles, what they leave unexplained
-    and the extra trading costs. The title follows the numbers: a model shows skill of its own only if the
-    90% range of its unexplained part is fully above zero."""
+    and the extra trading costs. The numbers have the colour of their bar, which can be too thin to see. The
+    title follows the numbers: a model shows skill of its own only if the 90% range of its unexplained part is
+    fully above zero."""
     skilled = [model for model in MODELS if bets.loc[(model, "Unexplained"), "points_low"] > 0]
     title = ["Neither model shows skill of its own", f"Only {' '.join(skilled)} shows skill of its own",
              "Both models show skill of their own"][len(skilled)]
@@ -188,14 +189,13 @@ def hidden_bet(bets: pd.DataFrame, end: str) -> Figure:
     for ax, model in zip((left, right), MODELS):
         parts = bets.loc[model]
         places = range(len(parts))
-        ax.barh(places, parts["points"], height=0.7, color=np.where(parts["real"], BLUE, GREY))
         ax.axvline(0, color=AXIS, lw=1)
         ax.axhline(len(parts) - 1.5, color=AXIS, lw=1)          # the total is the sum of the rows above it
-        for place, points in zip(places, parts["points"]):
-            number = f"{points:+.1f}" if abs(points) >= 0.05 else "0.0"
-            ax.annotate(number, (points, place), (5 if points >= 0 else -5, 0), textcoords="offset points",
-                        ha="left" if points >= 0 else "right", va="center_baseline", fontsize=14,
-                        fontweight="bold", color=INK)
+        ax.barh(places, parts["points"], height=0.7, color=np.where(parts["real"], BLUE, GREY), zorder=3)
+        for place, points, real in zip(places, parts["points"].round(1), parts["real"]):
+            ax.annotate(f"{points:+.1f}" if points else "0.0", (points, place), (5 if points >= 0 else -5, 0),
+                        textcoords="offset points", ha="left" if points >= 0 else "right", va="center_baseline",
+                        fontsize=14, fontweight="bold", color=BLUE if real else SOFT_INK)
         ax.spines["bottom"].set_visible(False)
         ax.set_title(model, fontsize=15, color=INK, pad=4)
         ax.set(xticks=[], yticks=[], xlim=(low - room * (low < 0), high + room), ylim=(len(parts) - 0.5, -0.5))
