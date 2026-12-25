@@ -205,8 +205,49 @@ def test_the_industry_staircase_is_blue_and_its_title_follows_the_numbers():
     assert title["not rising"] == title["falling"] == "Ridge's favourite industries did not rise most"
 
 
+def made_up_decades(scores=(0.05, 0.13, 0.12, 0.07, 0.08, 0.03, 0.01, -0.02)):
+    scores = pd.Series(scores, index=pd.Index([f"{year}s" for year in range(1950, 2030, 10)], name="decade"))
+    return pd.DataFrame({"months": 120, "score": scores, "low": scores - 0.05, "high": scores + 0.04})
+
+
+@pytest.mark.parametrize("headline", ["The edge is still there.", "The edge is weaker, but not gone.",
+                                      "The edge is gone."])
+def test_every_decade_has_its_score_and_range_and_the_title_is_the_headline(headline):
+    fig = CH.by_decade(made_up_decades(), headline)
+    ax = fig.axes[0]
+    assert fig.texts[0].get_text() + "." == headline
+    assert numbers_on(fig) == ["0.05", "0.13", "0.12", "0.07", "0.08", "0.03", "0.01", "-0.02",
+                               "Looked at before", "The real test"]
+    assert {matplotlib.colors.to_hex(bar.get_facecolor()) for bar in ax.patches} == {CH.BLUE}
+    ranges = [line[:, 1].tolist() for line in ax.collections[0].get_segments()]
+    assert ranges[0] == pytest.approx([0.00, 0.09]) and ranges[-1] == pytest.approx([-0.07, 0.02])
+    assert [name.get_text() for name in ax.get_xticklabels()][4:6] == ["1990s", "2000s"]
+    assert ax.lines[-1].get_xdata()[0] == 4.5                   # the real test starts between them
+    assert_readable(fig, [*fig.texts, *ax.texts, *ax.get_xticklabels()])
+    ends = ax.transData.transform([(0, 0.09), (7, -0.07)])[:, 1]
+    first, last = boxes(fig, ax.texts)[0], boxes(fig, ax.texts)[7]
+    assert first.y0 > ends[0] and last.y1 < ends[1]             # the numbers stand beyond the thin lines
+
+
+def test_momentums_line_adds_up_every_months_gap_and_its_title_follows_the_numbers():
+    months = pd.period_range("1927-01", "2026-10", freq="M").astype(str)
+    gap = pd.Series(np.where(months < "2000", 0.0065, 0.0005), index=months)
+    periods = pd.DataFrame({"points": [7.8, 0.6], "low": [4.0, -5.0], "high": [11.0, 6.0]},
+                           index=["1927 to 1999", "since 2000"])
+    fig = CH.momentum_line(gap, periods)
+    ax = fig.axes[0]
+    x, y = ax.lines[0].get_data()
+    assert (x[0], y[0], len(x)) == (1927, 0, 1199) and x[-1] == pytest.approx(2026 + 10 / 12)
+    assert y[-1] == pytest.approx(876 * 0.65 + 322 * 0.05) and y[list(x).index(2000)] == pytest.approx(876 * 0.65)
+    assert numbers_on(fig) == ["+7.8 points", "a year,\n1927 to 1999", "+0.6 points", "a year\nsince 2000"]
+    assert fig.texts[0].get_text() == "Momentum paid for decades, then went flat"
+    assert_readable(fig, [*fig.texts, *ax.get_xticklabels(), *ax.texts])
+    periods.loc["since 2000", "low"] = 0.1
+    assert CH.momentum_line(gap, periods).texts[0].get_text() == "Momentum did not go flat after 2000"
+
+
 def test_the_pictures_are_drawn_from_the_saved_results(tmp_path, monkeypatch, capsys):
-    for name in ("REPLAY", "DANGER", "DANGER_FINAL", "EXPLAIN", "INDUSTRIES"):
+    for name in ("REPLAY", "DANGER", "DANGER_FINAL", "EXPLAIN", "INDUSTRIES", "INDUSTRIES_FINAL"):
         (tmp_path / name).mkdir()
         monkeypatch.setattr(CH, name, tmp_path / name)
     monkeypatch.setattr(CH, "DOCS", tmp_path / "docs")
@@ -231,10 +272,19 @@ def test_the_pictures_are_drawn_from_the_saved_results(tmp_path, monkeypatch, ca
         json.dumps({"bet_last_day": "2026-10-30", "last_month": "2026-09"}), encoding="utf-8")
     pd.DataFrame({"fifth": range(1, 6), "Ridge": 0.1, "LightGBM": 0.4}).to_csv(
         tmp_path / "INDUSTRIES" / "fifths.csv", index=False)
+    decades = pd.concat({"LightGBM": made_up_decades([0.4] * 8), "Ridge": made_up_decades([0.1] * 8)}, names=["model"])
+    decades.to_csv(tmp_path / "INDUSTRIES_FINAL" / "by_decade.csv")
+    (tmp_path / "INDUSTRIES_FINAL" / "config_snapshot.json").write_text('{"headline": "The edge is gone."}', "utf-8")
+    gap = pd.DataFrame({"month": ["1999-11", "1999-12", "2000-01"], "gap": [0.03, 0.01, 0.02]})
+    gap.to_csv(tmp_path / "INDUSTRIES_FINAL" / "winners_minus_losers.csv", index=False)
+    pd.DataFrame({"period": ["1927 to 1999", "since 2000"], "points": 1.0, "low": -1.0, "high": 2.0}).to_csv(
+        tmp_path / "INDUSTRIES_FINAL" / "momentum_by_period.csv", index=False)
     drawn_from, two_periods = [], CH.danger_two_periods
     monkeypatch.setattr(CH, "danger_two_periods", lambda *both: drawn_from.extend(both) or two_periods(*both))
     staircase = CH.winners_staircase
     monkeypatch.setattr(CH, "winners_staircase", lambda one: drawn_from.append(one) or staircase(one))
+    decade_bars, given = CH.by_decade, []
+    monkeypatch.setattr(CH, "by_decade", lambda *both: given.extend(both) or decade_bars(*both))
     ends = {}
     for name in ("hidden_bet", "random_pickers"):
         draw = getattr(CH, name)
@@ -242,11 +292,12 @@ def test_the_pictures_are_drawn_from_the_saved_results(tmp_path, monkeypatch, ca
 
     CH.main()
     drawn = sorted((tmp_path / "docs").iterdir())
-    assert [p.name for p in drawn] == ["danger_2013_2023.png", "danger_two_periods.png", "hidden_bet.png",
-                                       "random_pickers.png", "ten_thousand.png", "three_month_pattern.png",
-                                       "what_ridge_learned.png", "winners_1950_1999.png"]
+    assert [p.name for p in drawn] == ["by_decade.png", "danger_2013_2023.png", "danger_two_periods.png",
+                                       "hidden_bet.png", "momentum_line.png", "random_pickers.png", "ten_thousand.png",
+                                       "three_month_pattern.png", "what_ridge_learned.png", "winners_1950_1999.png"]
     assert all(p.read_bytes().startswith(b"\x89PNG") for p in drawn)
     assert [set(shown) for shown in drawn_from] == [{0.2}, {0.3}, {0.1}]         # old years, newest years, ridge
     assert ends == {"hidden_bet": "October 2026", "random_pickers": "September 2026"}
+    assert set(given[0]["score"]) == {0.1} and given[1] == "The edge is gone."   # ridge's decades
     ridge = 10_000 * (1 + after_costs["Ridge"]).prod()
     assert f"${ridge:,.0f}" in capsys.readouterr().out

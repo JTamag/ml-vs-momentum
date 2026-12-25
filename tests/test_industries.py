@@ -1,5 +1,5 @@
 """Tests for picking winners among industries: the lock on the years after January 2000, what is built from
-the file, what is held and when, no peeking, and the saved run (made-up returns)."""
+the file, what is held and when, no peeking, the saved run and the one-off final run (made-up returns)."""
 import functools
 import hashlib
 import json
@@ -28,13 +28,13 @@ SHORT = ("1997-12-31", "1999-11-30", "1999-12-31")          # the last two years
 GROUPS = [f"G{k:02d}" for k in range(20)]
 
 
-def made_up(decimals=4):
+def made_up(decimals=4, days=DAYS):
     """20 groups that each keep drifting up or down at their own speed, so the past tells the future. The worst
     one starts in 1992 and the best one in June 1998. G18 has no return on the last day of March 1998. The
     returns are rounded to 0.01%, like the real ones."""
     rng = np.random.default_rng(0)
-    returns = np.linspace(-0.0015, 0.0015, 20) + rng.normal(0, 0.008, (len(DAYS), 20))
-    returns = pd.DataFrame(returns, index=DAYS, columns=GROUPS).round(decimals)
+    returns = np.linspace(-0.0015, 0.0015, 20) + rng.normal(0, 0.008, (len(days), 20))
+    returns = pd.DataFrame(returns, index=days, columns=GROUPS).round(decimals)
     returns.loc[:"1991-12-31", "G00"] = np.nan
     returns.loc[:"1998-06-14", "G19"] = np.nan
     returns.loc["1998-03-31", "G18"] = np.nan
@@ -91,10 +91,10 @@ def test_nothing_after_january_2000_comes_out_unless_the_final_run_asks_for_it(d
         IND.load_groups(True)                                   # it has to be written out: final=True
 
 
-def test_no_script_asks_for_the_locked_years_yet():
+def test_no_other_script_opens_the_locked_years():
     scripts = {p.name: p.read_text(encoding="utf-8") for p in Path(IND.__file__).parent.glob("*.py")}
     asks = re.compile(r"load_groups\([^)]*final\s*=(?!\s*False)")
-    assert [name for name, code in scripts.items() if asks.search(code)] == []
+    assert [name for name, code in scripts.items() if asks.search(code)] == ["industries.py"]     # only with --final
     reads_the_file = [name for name, code in scripts.items() if "49_Industry" in code or "GROUPS_URL" in code]
     assert reads_the_file == ["industries.py"]                  # nobody goes around the lock
 
@@ -248,12 +248,30 @@ def test_changing_later_returns_changes_no_earlier_ranking_or_result(planted):
 
 # The experiment
 
-def test_a_run_is_saved_as_a_numbered_experiment_on_industries_with_nothing_from_the_locked_years(
-        downloaded, tmp_path, monkeypatch, capsys):
-    text = as_french_file(made_up(), -made_up())
-    downloaded(text)
-    monkeypatch.setattr(D, "daily_cash", lambda days: CASH.loc[days])                # no download in tests
+LONGER = pd.bdate_range(DAYS[0], "2000-08-31")               # a file that goes on after the lock
+MOMENTUM = pd.Series(np.arange(80) / 1e4, index=pd.period_range("1994-01", "2000-08", freq="M"))
+
+
+@pytest.fixture
+def project(downloaded, tmp_path, monkeypatch):
+    """The made-up file, a clean git tree, quick settings and an empty folder for the results. Returns the folder
+    and the list of what the loaders were asked for."""
+    downloaded(as_french_file(made_up(days=LONGER), -made_up(days=LONGER)))
+    asked, load_groups = [], IND.load_groups
+
+    def groups(*, final=False):
+        asked.append(("groups", final))
+        return load_groups(final=final)
+
+    def momentum(final=False, minus_losers=False):
+        asked.append(("momentum", final, minus_losers))
+        return MOMENTUM
+
+    monkeypatch.setattr(IND, "load_groups", groups)
+    monkeypatch.setattr(D, "french_momentum", momentum)
+    monkeypatch.setattr(D, "daily_cash", lambda days: pd.Series(0.0002, index=days))   # no download in tests
     monkeypatch.setattr(IND, "TEST", SHORT)
+    monkeypatch.setattr(IND, "FINAL", ("1999-12-31", "2000-07-31", "2000-08-31"))
     monkeypatch.setattr(M, "fit_lgb", functools.partial(M.fit_lgb, rounds=5))          # quick
     monkeypatch.setattr(I, "RESAMPLES", 100)
     monkeypatch.setattr(E.C, "ROOT", tmp_path)
@@ -261,14 +279,21 @@ def test_a_run_is_saved_as_a_numbered_experiment_on_industries_with_nothing_from
     monkeypatch.setattr(E, "RUNS_LOG", tmp_path / "results" / "runs.csv")
     monkeypatch.setattr(E, "_git", lambda *args: "" if args[0] == "status" else "abc1234")
     monkeypatch.setattr(E, "_data_fingerprint", lambda: "not these files")
+    return tmp_path / "results", asked
+
+
+def test_a_run_is_saved_as_a_numbered_experiment_on_industries_with_nothing_from_the_locked_years(
+        project, monkeypatch, capsys):
+    results, asked = project
     monkeypatch.setattr(R, "verdict", lambda ranges: f"the verdict on {' '.join(ranges['strategy'].unique())}")
     IND.main(["--note", "made-up returns"])
+    assert asked == [("groups", False)]
 
-    folder = tmp_path / "results" / "exp_001_industries"
+    folder = results / "exp_001_industries"
     assert {p.name for p in folder.iterdir()} == {"config_snapshot.json", "output.txt", "stats.csv", "comparison.csv",
                                                    "monthly_scores.csv", "fifths.csv", "daily_returns.csv"}
     printed, saved = capsys.readouterr().out, (folder / "output.txt").read_text(encoding="utf-8")
-    assert saved in printed and "Period: 1998-01-02 to 1999-12-31, 24 decisions" in saved
+    assert saved in printed and "Period: 1998-01-02 to 1999-12-31, 24 decisions; models" in saved
     assert "Held: the top 10 of the 19 to 20 groups there were" in saved
     assert "Ridge, which decides the headline: the verdict on Ridge (20 bps)" in saved
     assert "LightGBM, shown beside it: the verdict on LightGBM (20 bps)" in saved
@@ -284,7 +309,7 @@ def test_a_run_is_saved_as_a_numbered_experiment_on_industries_with_nothing_from
     for file in folder.iterdir():                                                    # nothing about the stocks
         assert not re.search(r"SPY|S&P|890 index", file.read_text(encoding="utf-8")), file.name
 
-    run = pd.read_csv(tmp_path / "results" / "runs.csv").iloc[0]
+    run, text = pd.read_csv(results / "runs.csv").iloc[0], D.french_text(IND.GROUPS_URL)
     assert run["data_fingerprint"] == snapshot["data_fingerprint"] == hashlib.sha256(text.encode()).hexdigest()[:12]
     assert (run["name"], run["note"], bool(run["dirty"])) == ("exp_001_industries", "made-up returns", False)
 
@@ -304,3 +329,148 @@ def test_the_test_years_are_those_fixed_in_the_plan():
     assert IND.TRAIN_START == "1928-01-31" and IND.TEST == ("1949-12-31", "1999-11-30", "1999-12-31")
     assert (IND.TOP_N, IND.OPEN_UNTIL, IND.MAIN) == (10, "2000-01-31", "Ridge")
     assert list(WF.MODELS) == ["ridge", "lightgbm"] and M.RIDGE_PENALTY == 1.0
+    assert IND.FINAL == ("1999-12-31", "2026-09-30", "2026-10-30")         # the next month, up to the file's last day
+    assert IND.REHEARSAL == ("1997-12-31", "1999-11-30", "1999-12-31") and IND.BLOCK_MONTHS == 6
+
+
+# The final run and its rehearsal
+
+@pytest.mark.parametrize("lows, t_stat, sentence", [
+    ([0.01, 0.02], 0.5, "The edge is still there."),
+    ([0.01, -0.01], 5.0, "The edge is weaker, but not gone."),
+    ([-0.01, -0.02], 2.0, "The edge is weaker, but not gone."),
+    ([-0.01, 0.01], 1.99, "The edge is gone."),
+    ([-0.01, -0.01], -3.0, "The edge is gone."),
+    ([-0.01, -0.01], np.nan, "The edge is gone."),
+    ([0.0, 0.01], 5.0, "The edge is weaker, but not gone."), ([], 0.0, "The edge is gone.")])
+def test_the_headline_follows_the_rule_written_before_the_run(lows, t_stat, sentence):
+    assert IND.headline(pd.DataFrame({"sharpe_low": lows}), t_stat) == sentence
+
+
+def test_ridge_alone_decides_the_headline(project):
+    save_the_experiment(project[0])
+    ranges = pd.DataFrame({"strategy": ["Ridge (20 bps)"] * 2 + ["LightGBM (20 bps)"] * 2,
+                           "sharpe_low": [0.1, -0.1, 0.1, 0.1]})
+    out = {"ranges": ranges, "scores": pd.DataFrame({"Ridge": [0.1], "LightGBM": [0.1]}, index=[DAYS[-1]]),
+           "models": {"Ridge": {"ic": {"t_stat": 2.5}}, "LightGBM": {"ic": {"t_stat": 1.0}}}}
+    assert IND.final_part(out, "1999-12-31", MOMENTUM)["headline"] == "The edge is weaker, but not gone."
+
+
+def test_a_month_counts_in_the_decade_in_which_its_result_was_earned():
+    ends = pd.DatetimeIndex(["1959-10-30", "1959-11-30", "1959-12-31", "1960-01-29", "1999-11-30", "1999-12-31"])
+    scores = pd.DataFrame({"Ridge": [0.1, 0.3, -0.2, 0.4, 0.5, 0.6], "LightGBM": 0.0}, index=ends)
+    out = IND.by_decade(scores)
+    ridge = out.loc["Ridge"]
+    assert ridge.index.tolist() == ["1950s", "1960s", "1990s", "2000s"]               # December 1959 earns in 1960
+    assert ridge["months"].tolist() == [2, 2, 1, 1]
+    assert ridge["score"].tolist() == pytest.approx([0.2, 0.1, 0.5, 0.6])
+    assert ridge.loc["1960s", ["score", "low", "high"]].tolist() == pytest.approx(
+        I.mean_range(scores["Ridge"].iloc[2:4], 6, 10_000, 0))
+    assert (out.loc["LightGBM"][["score", "low", "high"]] == 0).all(axis=None)
+
+
+def test_momentum_is_measured_before_and_since_2000():
+    gap = pd.Series([0.01] * 24 + [-0.002] * 12, index=pd.period_range("1998-01", "2000-12", freq="M"))
+    out = IND.momentum_by_period(gap)
+    assert out.index.tolist() == ["1927 to 1999", "since 2000"] and out["months"].tolist() == [24, 12]
+    for column in ("points", "low", "high"):                    # the same gap every month, so no range around it
+        assert out[column].tolist() == pytest.approx([12.0, -2.4])
+    assert IND.momentum_by_period(gap.iloc[:24]).index.tolist() == ["1927 to 1999"]
+
+
+def test_returns_that_stop_on_the_last_day_held_only_lose_the_last_score(planted):
+    returns, whole = planted
+    cut = study(returns.loc[:"1999-12-31"])                     # as in the final run and its rehearsal
+    pd.testing.assert_frame_equal(cut["models"]["Ridge"]["predictions"], whole["models"]["Ridge"]["predictions"])
+    pd.testing.assert_series_equal(cut["scores"]["Ridge"], whole["scores"]["Ridge"].iloc[:-1])
+    pd.testing.assert_frame_equal(cut["daily"], whole["daily"][cut["daily"].columns])
+
+
+TABLES = {"config_snapshot.json", "output.txt", "stats.csv", "comparison.csv", "monthly_scores.csv", "fifths.csv",
+          "daily_returns.csv", "by_decade.csv", "winners_minus_losers.csv", "momentum_by_period.csv"}
+
+
+def save_the_experiment(results):
+    """The scores of experiment 9, made up: 0.1 for ridge and 0.2 for LightGBM every month."""
+    folder, ends = results / "exp_009_industries", pd.date_range("1949-12-31", "1999-11-30", freq="ME", name="decision")
+    folder.mkdir(parents=True)
+    pd.DataFrame({"Ridge": 0.1, "LightGBM": 0.2}, index=ends).to_csv(folder / "monthly_scores.csv")
+
+
+def test_the_final_run_is_saved_before_it_is_shown_and_then_refused(project, monkeypatch, capsys):
+    (results, asked), save_run, shown = project, E.save_run, []
+    save_the_experiment(results)
+
+    def save_and_note_what_was_shown(*args, **kwargs):
+        save_run(*args, **kwargs)
+        shown.append(capsys.readouterr().out)
+
+    monkeypatch.setattr(E, "save_run", save_and_note_what_was_shown)
+    IND.main(["--final"])
+    folder = results / "industries_final"
+    assert len(shown) == 1 and "t-statistic" not in shown[0]        # the report is not on the screen until it is saved
+    assert asked == [("groups", True), ("momentum", True, True)]
+    assert {p.name for p in folder.iterdir()} == TABLES
+    printed, saved = capsys.readouterr().out, (folder / "output.txt").read_text(encoding="utf-8")
+    assert saved in printed and saved.startswith("FINAL RUN, done once. No industry return after January 2000 had been")
+    assert "Period: 2000-01-04 to 2000-08-31, 8 decisions (the last one not scored); models" in saved
+
+    snapshot = json.loads((folder / "config_snapshot.json").read_text(encoding="utf-8"))
+    assert snapshot["final"] is True and snapshot["experiment"] == "industries_final"
+    assert (snapshot["data_end"], snapshot["last_decision"]) == ("2000-08-31", "2000-07-31")
+    assert snapshot["months_scored"] == 7
+    assert snapshot["retrain_days"] == ["1999-12-31"] and "2000-07-31 is held" in snapshot["known_limitations"][-1]
+    scores, ranges = (pd.read_csv(folder / f"{file}.csv") for file in ("monthly_scores", "comparison"))
+    assert (scores["decision"].iloc[0], scores["decision"].iloc[-1], len(scores)) == ("1999-12-31", "2000-06-30", 7)
+    ridge = ranges[ranges["strategy"] == "Ridge (20 bps)"]
+    t_stat = scores["Ridge"].mean() / scores["Ridge"].std() * np.sqrt(7)
+    assert snapshot["headline"] == IND.headline(ridge, t_stat) and f"before the run: {snapshot['headline']}" in saved
+
+    decades = pd.read_csv(folder / "by_decade.csv", index_col=["model", "decade"])
+    assert decades.loc["Ridge", "months"].to_dict() == {f"{y}s": 120 for y in range(1950, 2000, 10)} | {"2000s": 7}
+    assert decades.loc["LightGBM", "score"].tolist() == pytest.approx([0.2] * 5 + [scores["LightGBM"].mean()])
+    gap = pd.read_csv(folder / "winners_minus_losers.csv", index_col="month")["gap"]
+    assert (gap.index[0], gap.index[-1], len(gap)) == ("1994-01", "2000-08", 80) and gap.tolist() == MOMENTUM.tolist()
+    assert pd.read_csv(folder / "momentum_by_period.csv")["months"].tolist() == [72, 8]
+    runs = (results / "runs.csv").read_text(encoding="utf-8")
+    assert runs.count("10,") == 1 and runs.count("industries_final,abc1234,False") == 1
+
+    with pytest.raises(SystemExit, match="runs only once"):
+        IND.main(["--final"])
+    assert (results / "runs.csv").read_text(encoding="utf-8") == runs and len(asked) == 2
+
+
+def test_the_final_run_refuses_uncommitted_changes_before_opening_the_file(project, monkeypatch):
+    results, asked = project
+    monkeypatch.setattr(E, "_git", lambda *args: " M industries.py" if args[0] == "status" else "abc1234")
+    with pytest.raises(SystemExit, match="uncommitted changes"):
+        IND.main(["--final"])
+    assert asked == [] and not (results / "industries_final").exists()
+
+
+def test_a_file_that_stops_too_early_is_refused(project, monkeypatch):
+    results, _ = project
+    monkeypatch.setattr(IND, "FINAL", ("1999-12-31", "2000-08-31", "2000-09-29"))
+    with pytest.raises(ValueError, match="stops on 2000-08-31, before 2000-09-29"):
+        IND.main(["--final"])
+    assert not results.exists()                                 # nothing was saved, so the real run is still allowed
+
+
+def test_the_rehearsal_opens_nothing_and_is_not_a_run(project, capsys):
+    results, asked = project
+    save_the_experiment(results)
+    IND.main(["--rehearsal"])
+    assert asked == [("groups", False), ("momentum", False, True)]
+    folder = results / "industries_final_rehearsal"
+    assert {p.name for p in folder.iterdir()} == TABLES
+    out = capsys.readouterr().out
+    assert "REHEARSAL of the final run, on 1998 and 1999" in out and "Paste into log.md" not in out
+    snapshot = json.loads((folder / "config_snapshot.json").read_text(encoding="utf-8"))
+    assert snapshot["final"] is False and snapshot["data_end"] == "1999-12-31" and snapshot["months_scored"] == 23
+    decades = pd.read_csv(folder / "by_decade.csv", index_col=["model", "decade"])
+    assert decades.loc["Ridge", "months"].tolist() == [120] * 4 + [119]       # its own scores take over in 1998
+    momentum = pd.read_csv(folder / "momentum_by_period.csv", index_col="period")
+    assert momentum["months"].to_dict() == {"1927 to 1999": 72}               # and momentum stops with 1999
+    assert not (results / "runs.csv").exists() and not (results / "industries_final").exists()
+    with pytest.raises(SystemExit):
+        IND.main(["--final", "--rehearsal"])                        # one or the other

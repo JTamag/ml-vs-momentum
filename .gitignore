@@ -19,6 +19,7 @@ results/coverage/
 figures/
 results/final_check_rehearsal/
 results/danger_final_rehearsal/
+results/industries_final_rehearsal/
 
 # editor / OS
 .vscode/

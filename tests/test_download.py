@@ -532,3 +532,5 @@ def test_french_returns_stop_before_the_holdout(tmp_path, monkeypatch):
         z.writestr("6_Portfolios_ME_Prior_12_2.csv", FRENCH_SAMPLE)
     assert list(D.french_momentum().index) == [pd.Period("2023-12", "M")]
     assert len(D.french_momentum(final=True)) == 2
+    assert D.french_momentum(minus_losers=True).tolist() == pytest.approx([0.025])                     # 6.50 - 4.00
+    assert D.french_momentum(final=True, minus_losers=True).tolist() == pytest.approx([0.025, -0.0625])

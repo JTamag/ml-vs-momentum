@@ -28,6 +28,7 @@ DANGER = C.ROOT / "results" / "exp_007_danger"
 DANGER_FINAL = C.ROOT / "results" / "danger_final"
 EXPLAIN = C.ROOT / "results" / "explain"
 INDUSTRIES = C.ROOT / "results" / "exp_009_industries"
+INDUSTRIES_FINAL = C.ROOT / "results" / "industries_final"
 
 START_MONEY = 10_000
 FINAL_CHECK = pd.Timestamp("2024-01-02")                     # the day between the two runs
@@ -113,18 +114,24 @@ def ten_thousand(after_costs: pd.DataFrame) -> Figure:
     return fig
 
 
-def bars(ax, heights: pd.Series, colors, number: str) -> None:
-    """One bar for each entry of heights: its name below, its number on it, and so no scale."""
+def bars(ax, heights: pd.Series, colors, number: str, lows=None, highs=None, size: int | None = None) -> None:
+    """One bar for each entry of heights: its name below, its number on it, and so no scale. With lows and
+    highs, a thin line on each bar shows its range, and the number stands beyond the line's end."""
     places = range(len(heights))
     ax.bar(places, heights, width=0.76, color=colors)
     ax.axhline(0, color=AXIS, lw=1, clip_on=False)
     ax.spines["bottom"].set_visible(False)
-    size = 15 if len(heights) < 8 else 12
-    for place, height in zip(places, heights):
+    if lows is None:
+        lows = highs = heights
+    else:
+        ax.vlines(places, lows, highs, color=INK, lw=1.5)
+    size = size or (15 if len(heights) < 8 else 12)
+    for place, height, bottom, top in zip(places, heights, lows, highs):
         up = height >= 0
-        ax.annotate(number.format(height), (place, height), (0, 5 if up else -5), textcoords="offset points",
-                    ha="center", va="bottom" if up else "top", fontsize=size, fontweight="bold", color=INK)
-    low, high = min(0, heights.min()), max(0, heights.max())
+        ax.annotate(number.format(height), (place, top if up else bottom), (0, 5 if up else -5),
+                    textcoords="offset points", ha="center", va="bottom" if up else "top", fontsize=size,
+                    fontweight="bold", color=INK)
+    low, high = min(0, lows.min()), max(0, highs.max())
     room = 0.12 * (high - low)                                  # for the numbers beyond the bars
     ax.set(yticks=[], ylim=(low - room * (low < 0), high + room), xlim=(-0.5, len(heights) - 0.5))
     ax.set_xticks(places, heights.index)
@@ -269,6 +276,46 @@ def winners_staircase(yearly_return: pd.Series) -> Figure:
     return fig
 
 
+def by_decade(scores: pd.DataFrame, headline: str) -> Figure:
+    """Ridge's average monthly score in each decade, with its 90% range. The title is the headline of the final
+    run, which covers the decades from 2000 on."""
+    fig, ax = new_chart(headline.rstrip("."), "How well ridge ranked US industries in each decade (0 = guessing).\n"
+                                              "The thin lines show how far luck could move each score",
+                        box=(0.03, 0.09, 0.94, 0.65))
+    bars(ax, scores["score"], BLUE, "{:.2f}", scores["low"], scores["high"], size=15)
+    low, high = ax.get_ylim()
+    ax.set_ylim(low, high + 0.13 * (high - low))                # room for the two notes
+    border = sum(scores.index < "2000s") - 0.5
+    ax.axvline(border, color=SOFT_INK, lw=1.3, ls=(0, (4, 3)))
+    for note, side, shift in (("Looked at before", "right", -7), ("The real test", "left", 7)):
+        ax.annotate(note, (border, 1), (shift, 0), xycoords=("data", "axes fraction"), textcoords="offset points",
+                    ha=side, va="top", fontsize=14, color=SOFT_INK)
+    return fig
+
+
+def momentum_line(gap: pd.Series, periods: pd.DataFrame) -> Figure:
+    """Large US winners minus large US losers, every month's gap added up. The title follows the numbers: the
+    line went flat if the 90% range of the yearly gap since 2000 includes zero."""
+    before, since = periods.loc["1927 to 1999"], periods.loc["since 2000"]
+    flat = since["low"] <= 0 <= since["high"]
+    fig, ax = new_chart("Momentum paid for decades, then went flat" if flat else "Momentum did not go flat after 2000",
+                        "Big US companies that rose most over the last year, minus those\n"
+                        "that rose least: every month's gap added up, in points", box=(0.09, 0.085, 0.88, 0.67))
+    line = 100 * gap.cumsum()
+    years = [int(month[:4]) + int(month[5:7]) / 12 for month in gap.index]                # the end of each month
+    ax.plot([years[0] - 1 / 12, *years], [0, *line], color=BLUE, lw=2)
+    ax.axvline(2000, color=SOFT_INK, lw=1.3, ls=(0, (4, 3)), zorder=1)
+    for period, words, side, year, height in ((before, "a year,\n1927 to 1999", "right", 1963, 0.70),
+                                              (since, "a year\nsince 2000", "left", 2001.5, 0.45)):
+        note, at = {"textcoords": "offset points", "ha": side, "fontsize": 15}, (year, height * line.max())
+        ax.annotate(f"{period['points']:+.1f} points", at, (0, 1), va="bottom", fontweight="bold", color=INK, **note)
+        ax.annotate(words, at, (0, -1), va="top", color=SOFT_INK, **note)
+    ax.set(xlim=(years[0] - 1 / 12, years[-1]), ylim=(min(0, line.min()), 1.06 * line.max()),
+           xticks=range(1940, 2021, 20))
+    ax.yaxis.set_major_locator(MultipleLocator(200))
+    return fig
+
+
 def main() -> None:
     after_costs = pd.read_csv(REPLAY / "after_costs.csv", index_col="date", parse_dates=True)
     fifths = pd.read_csv(DANGER / "fifths.csv", index_col="fifth")
@@ -279,6 +326,10 @@ def main() -> None:
     luck = pd.read_csv(EXPLAIN / "against_luck.csv", index_col="strategy")
     weights = pd.read_csv(EXPLAIN / "ridge_weights.csv", index_col="retrained")
     industries = pd.read_csv(INDUSTRIES / "fifths.csv", index_col="fifth")
+    decades = pd.read_csv(INDUSTRIES_FINAL / "by_decade.csv", index_col=["model", "decade"])
+    headline = json.loads((INDUSTRIES_FINAL / "config_snapshot.json").read_text(encoding="utf-8"))["headline"]
+    gap = pd.read_csv(INDUSTRIES_FINAL / "winners_minus_losers.csv", index_col="month")["gap"]
+    periods = pd.read_csv(INDUSTRIES_FINAL / "momentum_by_period.csv", index_col="period")
     about = json.loads((EXPLAIN / "config_snapshot.json").read_text(encoding="utf-8"))
     bets_end, pickers_end = (f"{pd.Timestamp(about[end]):%B %Y}" for end in ("bet_last_day", "last_month"))
     pictures = {"ten_thousand": ten_thousand(after_costs),
@@ -288,7 +339,9 @@ def main() -> None:
                 "hidden_bet": hidden_bet(bets, bets_end),
                 "random_pickers": random_pickers(pickers, luck, pickers_end),
                 "what_ridge_learned": what_ridge_learned(weights),
-                "winners_1950_1999": winners_staircase(industries["Ridge"])}
+                "winners_1950_1999": winners_staircase(industries["Ridge"]),
+                "by_decade": by_decade(decades.loc["Ridge"], headline),
+                "momentum_line": momentum_line(gap, periods)}
     DOCS.mkdir(exist_ok=True)
     for name, fig in pictures.items():
         fig.savefig(DOCS / f"{name}.png", dpi=200)

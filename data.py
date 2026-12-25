@@ -268,10 +268,14 @@ def parse_french(text: str, column: str = "BIG HiPRIOR") -> pd.Series:
     return pd.Series(out, name=column, dtype=float)
 
 
-def french_momentum(final: bool = False) -> pd.Series:
-    """Monthly returns of Kenneth French's large-company, high-momentum portfolio (BIG HiPRIOR),
-    stopping before HOLDOUT_START unless final=True."""
-    s = parse_french(french_text(FRENCH_URL))
+def french_momentum(final: bool = False, minus_losers: bool = False) -> pd.Series:
+    """Monthly returns of Kenneth French's large-company, high-momentum portfolio (BIG HiPRIOR), stopping
+    before HOLDOUT_START unless final=True. With minus_losers, minus the large companies with the lowest
+    momentum (BIG LoPRIOR)."""
+    text = french_text(FRENCH_URL)
+    s = parse_french(text)
+    if minus_losers:
+        s = (s - parse_french(text, "BIG LoPRIOR")).dropna()
     return s if final else s[s.index < pd.Period(HOLDOUT_START, "M")]
 
 
