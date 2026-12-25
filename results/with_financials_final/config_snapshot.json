@@ -1,0 +1,288 @@
+{
+  "run_date": "2026-12-25",
+  "data_start": "2006-12-01",
+  "data_end": "2026-11-30",
+  "evaluation_period": "2024-01-03 to 2026-11-30",
+  "benchmark": "SPY",
+  "universe": "S&P 500 members of each day, including companies that left (fja05680/sp500)",
+  "membership_commit": "f4ded53582bf937f7c002fb0f27640603f8c841e",
+  "lookback_days": 126,
+  "skip_days": 21,
+  "top_n": 50,
+  "rebalance": "month-end",
+  "delay_days": 2,
+  "cost_bps_per_side": 20,
+  "known_limitations": [
+    "49 of 890 index companies have no free price data, mostly ones that left in 2008-2010",
+    "one flat cost per side for every stock and day; no taxes",
+    "January 2024 to November 2026 was used once before, for both models without financials (results/final_check/)",
+    "the company figures are read by fixed rules: 37 of 40 reports checked by hand had all four right",
+    "no input says how cheap a stock is, because that needs share counts"
+  ],
+  "experiment": "with_financials_final",
+  "git_commit": "461e992",
+  "data_fingerprint": "7750f3d40b40",
+  "variants": [
+    "Ridge (no costs)",
+    "Ridge (10 bps)",
+    "Ridge (20 bps)",
+    "Ridge (40 bps)",
+    "Ridge without TXN (20 bps)",
+    "Ridge + financials (no costs)",
+    "Ridge + financials (10 bps)",
+    "Ridge + financials (20 bps)",
+    "Ridge + financials (40 bps)",
+    "Ridge + financials without APP (20 bps)",
+    "LightGBM (no costs)",
+    "LightGBM (10 bps)",
+    "LightGBM (20 bps)",
+    "LightGBM (40 bps)",
+    "LightGBM without PLTR (20 bps)",
+    "LightGBM + financials (no costs)",
+    "LightGBM + financials (10 bps)",
+    "LightGBM + financials (20 bps)",
+    "LightGBM + financials (40 bps)",
+    "LightGBM + financials without AVGO (20 bps)",
+    "Momentum (with costs)",
+    "Equal weight (with costs)",
+    "Buy & hold SPY",
+    "Buy & hold RSP"
+  ],
+  "sharpe": "daily returns minus cash (the RF column of Kenneth French's daily factors)",
+  "headline_model": "Ridge + financials",
+  "headline": "No sign that company financials help.",
+  "inputs": {
+    "Ridge": [
+      "ret_12m",
+      "ret_6m",
+      "ret_3m",
+      "ret_1m",
+      "volatility",
+      "beta",
+      "max_gain",
+      "from_high",
+      "trading_value",
+      "volume_trend"
+    ],
+    "Ridge + financials": [
+      "ret_12m",
+      "ret_6m",
+      "ret_3m",
+      "ret_1m",
+      "volatility",
+      "beta",
+      "max_gain",
+      "from_high",
+      "trading_value",
+      "volume_trend",
+      "profit",
+      "profit_change",
+      "revenue_growth",
+      "asset_growth",
+      "debt"
+    ],
+    "LightGBM": [
+      "ret_12m",
+      "ret_6m",
+      "ret_3m",
+      "ret_1m",
+      "volatility",
+      "beta",
+      "max_gain",
+      "from_high",
+      "trading_value",
+      "volume_trend"
+    ],
+    "LightGBM + financials": [
+      "ret_12m",
+      "ret_6m",
+      "ret_3m",
+      "ret_1m",
+      "volatility",
+      "beta",
+      "max_gain",
+      "from_high",
+      "trading_value",
+      "volume_trend",
+      "profit",
+      "profit_change",
+      "revenue_growth",
+      "asset_growth",
+      "debt"
+    ]
+  },
+  "financials_fingerprint": "6f752432be26",
+  "share_known": {
+    "profit": 0.9956,
+    "profit_change": 0.9956,
+    "revenue_growth": 0.9932,
+    "asset_growth": 0.9956,
+    "debt": 0.9805
+  },
+  "train_start": "2011-12-30",
+  "first_decision": "2023-12-29",
+  "last_decision": "2026-10-30",
+  "retrain_days": [
+    "2023-12-29",
+    "2024-12-31",
+    "2025-12-31"
+  ],
+  "rank_correlation": {
+    "Ridge": {
+      "months": 34.0,
+      "average": 0.0109,
+      "months_positive": 0.5294,
+      "t_stat": 0.3724
+    },
+    "Ridge + financials": {
+      "months": 34.0,
+      "average": -0.0034,
+      "months_positive": 0.4706,
+      "t_stat": -0.1136
+    },
+    "LightGBM": {
+      "months": 34.0,
+      "average": 0.0174,
+      "months_positive": 0.5294,
+      "t_stat": 0.8328
+    },
+    "LightGBM + financials": {
+      "months": 34.0,
+      "average": 0.0023,
+      "months_positive": 0.5294,
+      "t_stat": 0.1133
+    }
+  },
+  "best_stock": {
+    "Ridge": "TXN",
+    "Ridge + financials": "APP",
+    "LightGBM": "PLTR",
+    "LightGBM + financials": "AVGO"
+  },
+  "ridge_penalty": 1.0,
+  "ridge_weights": {
+    "Ridge": {
+      "2023-12-29": {
+        "ret_12m": -0.0013,
+        "ret_6m": 0.0034,
+        "ret_3m": -0.0188,
+        "ret_1m": -0.0251,
+        "volatility": -0.0233,
+        "beta": 0.0272,
+        "max_gain": 0.0035,
+        "from_high": 0.0128,
+        "trading_value": 0.0011,
+        "volume_trend": 0.0066
+      },
+      "2024-12-31": {
+        "ret_12m": 0.005,
+        "ret_6m": 0.0023,
+        "ret_3m": -0.0239,
+        "ret_1m": -0.0213,
+        "volatility": -0.0228,
+        "beta": 0.0301,
+        "max_gain": 0.0023,
+        "from_high": 0.0144,
+        "trading_value": 0.001,
+        "volume_trend": 0.0034
+      },
+      "2025-12-31": {
+        "ret_12m": 0.0037,
+        "ret_6m": 0.005,
+        "ret_3m": -0.0257,
+        "ret_1m": -0.0192,
+        "volatility": -0.0175,
+        "beta": 0.0273,
+        "max_gain": 0.0055,
+        "from_high": 0.0148,
+        "trading_value": 0.0046,
+        "volume_trend": 0.0032
+      }
+    },
+    "Ridge + financials": {
+      "2023-12-29": {
+        "ret_12m": -0.0008,
+        "ret_6m": 0.003,
+        "ret_3m": -0.0187,
+        "ret_1m": -0.0252,
+        "volatility": -0.0233,
+        "beta": 0.0273,
+        "max_gain": 0.0039,
+        "from_high": 0.0123,
+        "trading_value": 0.0001,
+        "volume_trend": 0.0065,
+        "profit": 0.0125,
+        "profit_change": -0.011,
+        "revenue_growth": 0.002,
+        "asset_growth": -0.0066,
+        "debt": -0.0049
+      },
+      "2024-12-31": {
+        "ret_12m": 0.0052,
+        "ret_6m": 0.0022,
+        "ret_3m": -0.0238,
+        "ret_1m": -0.0213,
+        "volatility": -0.023,
+        "beta": 0.0297,
+        "max_gain": 0.0026,
+        "from_high": 0.0141,
+        "trading_value": 0.0004,
+        "volume_trend": 0.0034,
+        "profit": 0.0063,
+        "profit_change": -0.0059,
+        "revenue_growth": 0.0037,
+        "asset_growth": -0.0052,
+        "debt": -0.0045
+      },
+      "2025-12-31": {
+        "ret_12m": 0.0038,
+        "ret_6m": 0.0049,
+        "ret_3m": -0.0257,
+        "ret_1m": -0.0192,
+        "volatility": -0.0176,
+        "beta": 0.0263,
+        "max_gain": 0.0056,
+        "from_high": 0.0147,
+        "trading_value": 0.0042,
+        "volume_trend": 0.0032,
+        "profit": 0.0034,
+        "profit_change": -0.0031,
+        "revenue_growth": 0.0038,
+        "asset_growth": -0.0054,
+        "debt": -0.006
+      }
+    }
+  },
+  "lightgbm_choices": {
+    "LightGBM": {
+      "2023-12-29": [
+        15,
+        200
+      ],
+      "2024-12-31": [
+        7,
+        200
+      ],
+      "2025-12-31": [
+        7,
+        1000
+      ]
+    },
+    "LightGBM + financials": {
+      "2023-12-29": [
+        31,
+        200
+      ],
+      "2024-12-31": [
+        7,
+        200
+      ],
+      "2025-12-31": [
+        7,
+        1000
+      ]
+    }
+  },
+  "final": true,
+  "change_vs_previous": "company financials, final run: the four versions of experiment 12 with nothing changed, January 2024 to November 2026, run once"
+}

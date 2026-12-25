@@ -24,8 +24,8 @@ trees, and it tells the same story in every test.
    trading costs, ridge earned 8.1% a year in 2013 to 2023 and 8.0% in 2024 to November 2026. Owning
    every stock equally earned 12.2% and 13.3%. On the same scale from 0 to 1, ridge scored 0.00 both
    times, and trading cost it about 3 points a year. Of 1,000 pickers who drew their stocks at
-   random, it beat only 118 before costs, and LightGBM beat 10. In 2016 to 2023, both models also got
-   to see each company's profit, growth and debt, and there is no sign that it helped.
+   random, it beat only 118 before costs, and LightGBM beat 10. From 2016 to November 2026, both
+   models also got to see each company's profit, growth and debt, and there is no sign that it helped.
 
 3. **Picking winners among industries worked from 1950 to 1999. Since then, the edge is gone.** Every
    month, ridge ranked up to 49 groups of US companies. In those 50 years, the ten it liked most
@@ -37,8 +37,9 @@ trees, and it tells the same story in every test.
    earned 9.2%, against 10.1% for six-month momentum and 10.2% for every group equally. "Gone" means
    that there is no proof of an edge any more, not that it is surely zero.
 
-The newest years of each test were run only once, after all the rules were fixed. For danger, 2024 to
-2026 had been used once before, for the models that pick winners.
+The newest years of each test were run only once, after all the rules were fixed. For danger and for
+company financials, 2024 to 2026 had been used once before, for the models that pick winners from prices
+and trading alone.
 
 ## Try it in about a minute
 
@@ -171,12 +172,14 @@ stocks, chosen every month):
 
 <img src="docs/random_pickers.png" width="480" alt="The yearly returns of 1,000 random pickers, with a line for each strategy: LightGBM beat 10 of them, ridge 118 and momentum 960.">
 
-**Do company financials help?** (`with_financials.py`, experiment 12, January 2016 to December 2023.)
-So far, the models saw only prices and trading volume. Here each one runs twice, on the same months and
-stocks and with the same costs: once without and once with five figures from the reports that companies
-file with the SEC, the US market regulator. They are profit and debt, both as a share of assets, the
-change in that profit, and the growth in revenue and in assets. The headline was worded before the run:
-"No sign that company financials help."
+**Do company financials help?** (`with_financials.py`, experiments 12 and 13.) So far, the models saw only
+prices and trading volume. Here each one runs twice, on the same months and stocks and with the same
+costs: once without and once with five figures from the reports that companies file with the SEC, the US
+market regulator. They are profit and debt, both as a share of assets, the change in that profit, and the
+growth in revenue and in assets. The possible headlines were worded before the runs, and both periods
+gave the same one: "No sign that company financials help."
+
+**January 2016 to December 2023** ([picture](docs/with_financials.png)):
 
 | Strategy | Yearly return | Sharpe | Worst fall | Sharpe minus the same model without them | Sharpe minus equal weight |
 |---|---:|---:|---:|---|---|
@@ -187,20 +190,35 @@ change in that profit, and the growth in revenue and in assets. The headline was
 | Momentum | 9.8% | 0.48 | -34.1% | | |
 | Equal weight | 11.8% | 0.59 | -39.7% | | |
 
-- **Neither model ranked the stocks any better.** With the financials, ridge scored -0.009 instead of
-  -0.004 (-0.005 [-0.013, +0.004]) and LightGBM -0.001 instead of +0.001 (-0.002 [-0.016, +0.011]).
-- **About half of ridge's small gain is cheaper trading.** The five figures change only when a new report
-  comes out, so ridge traded less. That saved about 0.5 of the 0.9 points a year it gained, and luck
-  could explain the whole gain.
-- **How small a gain could this test see?** A gain in Sharpe of about 0.15 would show up four times out
-  of five. A smaller one could easily look like "no sign".
-- **Why the numbers differ from the tables above.** The SEC made companies file figures that a program can
-  read step by step, from 2009 to 2011. So both versions learn only from the end of 2011 on, and the test
-  starts in 2016.
-- **One run is still to come,** on January 2024 to November 2026 with nothing changed. The years here had
-  been used before, for the same models without financials.
+**3 January 2024 to 30 November 2026**, run once with nothing changed:
 
-<img src="docs/with_financials.png" width="480" alt="Four bars: what each earned above cash for every 1% of ups and downs, on S&P 500 stocks after trading costs, 2016 to 2023. Ridge 0.32%, ridge with company financials 0.35%, momentum 0.48% and every stock equally 0.59%. A note says that the gap between the two ridges could be luck.">
+| Strategy | Yearly return | Sharpe | Worst fall | Sharpe minus the same model without them | Sharpe minus equal weight |
+|---|---:|---:|---:|---|---|
+| Ridge with financials | 9.0% | 0.29 | -21.2% | +0.05 [-0.09, +0.19] | -0.33 [-0.89, +0.16] |
+| Ridge without them | 7.9% | 0.25 | -23.0% | | -0.38 [-0.95, +0.12] |
+| LightGBM with financials | 10.4% | 0.37 | -21.8% | -0.07 [-0.33, +0.18] | -0.26 [-0.80, +0.25] |
+| LightGBM without them | 12.1% | 0.45 | -21.8% | | -0.18 [-0.76, +0.36] |
+| Momentum | 15.6% | 0.51 | -24.6% | | |
+| Equal weight | 13.3% | 0.63 | -17.7% | | |
+
+<img src="docs/with_financials_2024_2026.png" width="480" alt="Four bars: what each earned above cash for every 1% of ups and downs, on S&P 500 stocks after trading costs, 2024 to November 2026. Ridge 0.25%, ridge with company financials 0.29%, momentum 0.51% and every stock equally 0.63%. A note says that the gap between the two ridges could be luck.">
+
+- **The same answer twice.** With the financials, ridge earned a little more and LightGBM a little less, in
+  both periods. Luck could explain all four gaps, and every version did worse than momentum and equal
+  weight.
+- **Neither model ranked the stocks any better.** In 2016 to 2023, ridge scored -0.009 with the financials
+  and -0.004 without them (-0.005 [-0.013, +0.004]), and LightGBM -0.001 and +0.001 (-0.002 [-0.016,
+  +0.011]). In 2024 to 2026, both ranked a little worse with them: ridge -0.003 instead of +0.011 (-0.014
+  [-0.029, -0.001]) and LightGBM +0.002 instead of +0.017 (-0.015 [-0.028, -0.003]).
+- **Part of ridge's small gain is cheaper trading.** The five figures change only when a new report comes
+  out, so ridge traded less. In 2016 to 2023, that saved about 0.5 of the 0.9 points a year it gained.
+- **How small a gain could these tests see?** A gain in Sharpe of about 0.15 in 2016 to 2023, or 0.2 in
+  2024 to 2026, would show up four times out of five. A smaller one could easily look like "no sign".
+- **Why the numbers differ from the tables above.** The SEC made companies file figures that a program can
+  read step by step, from 2009 to 2011. So both versions learn only from the end of 2011 on, instead of
+  2008, and the test starts in 2016. For LightGBM without financials, that alone turned 8.2% a year into
+  12.1% on the same months of 2024 to 2026, so one number for so few years says little.
+- **These years were not new.** Both periods had been used before, for the same models without financials.
 
 ### 3. Winners among industries, 1950 to October 2026
 
@@ -288,8 +306,8 @@ SEC, through its free
 counts only from the day it was filed. Companies file the same thing under different names, so
 `financials.py` picks each figure by fixed rules, set before any model saw a number. Of 40 random yearly
 reports held beside the printed ones, 37 have all four figures right, counting three judgment calls that
-are marked in [the list](reference/sec_check.csv). In experiment 12, each of the five inputs was known
-for 98 to 99% of the stocks.
+are marked in [the list](reference/sec_check.csv). In both runs, each of the five inputs was known for
+about 98% of the stocks or more.
 
 ## The method
 
@@ -297,8 +315,8 @@ for 98 to 99% of the stocks.
   over 12, 6 and 3 months (skipping the last month), last month's return, volatility, beta
   against SPY, the largest one-day gain, distance from the yearly high, trading value, and
   recent against usual volume. The danger model adds the stock's swing in each of the last 12
-  months, and experiment 12 adds five figures from company reports. The industry file has no volume,
-  so there the two volume inputs are blank.
+  months, and experiments 12 and 13 add five figures from company reports. The industry file has no
+  volume, so there the two volume inputs are blank.
 - **What is predicted:** each stock's return over the next month, ranked the same way. For danger,
   it is the swing over the next month: the square root of the average squared daily return, as a
   yearly rate.
@@ -318,13 +336,14 @@ for 98 to 99% of the stocks.
 - **Cash:** the Sharpe ratio uses daily returns minus the Treasury bill rate in Kenneth French's
   daily factors. The saved tables of experiments 1 to 5 and the final check do not subtract it.
   The tables above do: they are the same runs, rebuilt exactly, from `results/replay/`.
-- **Experiments tried:** twelve runs in total, all in `results/runs.csv` and `log.md`. They cover
+- **Experiments tried:** thirteen runs in total, all in `results/runs.csv` and `log.md`. They cover
   five strategy versions on stocks (momentum on the 40 stocks, the same with a trend filter,
   momentum on the index members, ridge and LightGBM), the final check, two runs of the danger
   rankings (2013-2023, then once on 2024-2026), which are not a strategy, two runs of ridge and
   LightGBM on industry groups (1950-1999, then once on 2000-2026), momentum over 12 months on the
-  industry groups (1950-1999), and ridge and LightGBM on stocks without and with company financials
-  (2016-2023). The demo repeats part of experiment 9, so it is not a new one.
+  industry groups (1950-1999), and two runs of ridge and LightGBM on stocks without and with company
+  financials (2016-2023, then once on 2024-2026). The demo repeats part of experiment 9, so it is not a
+  new one.
 
 ## Reproduce it
 
@@ -429,14 +448,15 @@ GitHub Actions runs them on every push.
 - `charts.py`       draws the pictures from the saved results, all in one style (no prices needed)
 - `experiment.py`   experiment tracking and snapshot saving
 - `log.md`          every idea tried, its result and whether it was kept
-- `results/`        saved runs, `runs.csv`, the final check, the final runs for danger and industries, the
-                    replay's daily results and the three answers of `explain.py`
+- `results/`        saved runs, `runs.csv`, the final check, the final runs for danger, industries and company
+                    financials, the replay's daily results and the three answers of `explain.py`
 - `docs/`           the coverage chart and the pictures from `charts.py`: the four staircases at the top
                     of this page, what $10,000 became with each strategy, how much the stocks in each
                     danger group swung, the three-month pattern, the models' hidden bets, the 1,000 random
                     pickers, what ridge learned, what the industries it liked least and most earned from
                     1950 to 1999, ridge beside 12-month momentum, how well it ranked industries in each
-                    decade, what momentum has paid since 1927, and ridge without and with company financials
+                    decade, what momentum has paid since 1927, and ridge without and with company financials in
+                    both periods
 
 ## Known limitations
 - This is research, not advice on what to buy or sell.
@@ -447,8 +467,8 @@ GitHub Actions runs them on every push.
   the close, no market impact, no taxes.
 - No input says how cheap a stock is (its price against its profit or its book value), and nothing
   adjusts for industry or size.
-- Company financials were tried only on 2016 to 2023, years that had been used before, and a gain in
-  Sharpe below about 0.15 could have gone unseen.
+- Company financials were tried only on years that had been used before, for the same models without
+  them, and a gain in Sharpe below about 0.15 (2016 to 2023) or 0.2 (2024 to 2026) could have gone unseen.
 - One portfolio design: monthly, equal weight, the top 50 stocks or the top 10 industries.
 - Eleven test years can only detect a fairly large improvement: about 0.25 of Sharpe over equal
   weight and 0.5 over momentum.
@@ -456,7 +476,8 @@ GitHub Actions runs them on every push.
   the final check is unseen for the models but not for those two ideas.
 - The danger ranking says which stocks will swing, not which way, and it is not a strategy: nothing
   here shows that it would make or save money.
-- The final run for danger is on years that were used once before, for the return models.
+- The final runs for danger and for company financials are on years that were used once before, for the
+  return models.
 - On industry groups, 1950-1999, both models beat equal weight and momentum after 20 bps per side
   (experiment 9). That shows the method works, not that anyone could have got rich: trading cost far
   more back then, and nobody could easily buy a whole industry. Quick checks had already looked at

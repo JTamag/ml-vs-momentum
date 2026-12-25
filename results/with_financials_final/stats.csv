@@ -1,0 +1,25 @@
+strategy,cagr,vol,sharpe,max_drawdown,turnover_per_year
+Ridge (no costs),0.111,0.210,0.39,-0.219,14.8
+Ridge (10 bps),0.095,0.210,0.32,-0.224,14.8
+Ridge (20 bps),0.079,0.211,0.25,-0.230,14.8
+Ridge (40 bps),0.047,0.211,0.10,-0.241,14.8
+Ridge without TXN (20 bps),0.073,0.210,0.22,-0.230,14.8
+Ridge + financials (no costs),0.120,0.208,0.43,-0.202,13.9
+Ridge + financials (10 bps),0.105,0.208,0.36,-0.207,13.9
+Ridge + financials (20 bps),0.090,0.208,0.29,-0.212,13.9
+Ridge + financials (40 bps),0.060,0.209,0.16,-0.223,13.9
+Ridge + financials without APP (20 bps),0.083,0.208,0.27,-0.212,13.8
+LightGBM (no costs),0.158,0.195,0.61,-0.215,16.2
+LightGBM (10 bps),0.139,0.195,0.53,-0.216,16.2
+LightGBM (20 bps),0.121,0.195,0.45,-0.218,16.2
+LightGBM (40 bps),0.085,0.195,0.28,-0.222,16.2
+LightGBM without PLTR (20 bps),0.113,0.194,0.41,-0.215,16.3
+LightGBM + financials (no costs),0.136,0.190,0.52,-0.215,14.1
+LightGBM + financials (10 bps),0.120,0.190,0.45,-0.216,14.1
+LightGBM + financials (20 bps),0.104,0.190,0.37,-0.218,14.1
+LightGBM + financials (40 bps),0.073,0.191,0.22,-0.223,14.1
+LightGBM + financials without AVGO (20 bps),0.093,0.189,0.32,-0.219,14.2
+Momentum (with costs),0.156,0.261,0.51,-0.246,9.6
+Equal weight (with costs),0.133,0.141,0.63,-0.177,1.1
+Buy & hold SPY,0.176,0.161,0.80,-0.188,0.3
+Buy & hold RSP,0.134,0.141,0.64,-0.178,0.3
