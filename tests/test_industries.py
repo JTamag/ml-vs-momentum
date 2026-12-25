@@ -1,5 +1,5 @@
 """Tests for picking winners among industries: the lock on the years after January 2000, what is built from
-the file, what is held and when, no peeking, the saved run and the one-off final run (made-up returns)."""
+the file, what is held and when, no peeking, the saved run, the one-off final run and the demo (made-up returns)."""
 import functools
 import hashlib
 import json
@@ -13,7 +13,9 @@ import pandas as pd
 import pytest
 
 import baseline as B
+import charts as CH
 import data as D
+import demo
 import experiment as E
 import features as F
 import industries as IND
@@ -474,3 +476,39 @@ def test_the_rehearsal_opens_nothing_and_is_not_a_run(project, capsys):
     assert not (results / "runs.csv").exists() and not (results / "industries_final").exists()
     with pytest.raises(SystemExit):
         IND.main(["--final", "--rehearsal"])                        # one or the other
+
+
+# The demo
+
+def test_the_demo_runs_ridge_on_the_open_years_and_leaves_the_results_alone(project, tmp_path, monkeypatch, capsys):
+    results, asked = project
+    monkeypatch.setattr(M, "fit_lgb", lambda *args, **settings: pytest.fail("the demo trains only ridge"))
+    monkeypatch.setattr(E.C, "FIG_DIR", tmp_path / "figures")
+    for name, earned in (("INDUSTRIES", 0.111), ("INDUSTRIES_FINAL", 0.055)):       # the saved runs, made up
+        (tmp_path / name).mkdir()
+        monkeypatch.setattr(CH, name, tmp_path / name)
+        table = pd.DataFrame({"strategy": ["Buy & hold", "Ridge (20 bps)", "Momentum (with costs)",
+                                           "Equal weight (with costs)"],
+                              "cagr": [0.9, earned, earned + 0.001, earned + 0.002]})
+        table.to_csv(tmp_path / name / "stats.csv", index=False)
+    (tmp_path / "INDUSTRIES_FINAL" / "config_snapshot.json").write_text('{"headline": "The edge is gone."}', "utf-8")
+    drawn, staircase = [], CH.winners_staircase
+    monkeypatch.setattr(CH, "winners_staircase", lambda fifths: drawn.append(fifths) or staircase(fifths))
+    given, real_study = [], IND.study
+    monkeypatch.setattr(IND, "study", lambda *args, **settings: given.append(args) or real_study(*args, **settings))
+    demo.main()
+
+    assert asked == [("groups", False)] and not results.exists()    # the later years stay locked, nothing is saved
+    assert (given[0][1] == 0.0002).all()                            # the Sharpe behind the verdict subtracts cash
+    expected, printed = study(IND.load_groups()), capsys.readouterr().out
+    pd.testing.assert_series_equal(drawn[0], expected["fifths"]["Ridge"])
+    assert "  ".join(f"{earned:.0%}" for earned in expected["fifths"]["Ridge"]) in printed
+    lines = [line.split() for line in printed.splitlines()]
+    for name, row, saved, final in (("Ridge,", "Ridge (20 bps)", "11.1%", "5.5%"),
+                                    ("Momentum,", "Momentum (with costs)", "11.2%", "5.6%"),
+                                    ("Equal", "Equal weight (with costs)", "11.3%", "5.7%")):
+        now = f"{expected['stats'].loc[row, 'CAGR']:.1%}"
+        assert [line[-3:] for line in lines if line and line[0] == name] == [[now, saved, final]]
+    assert f"Verdict for 1950 to 1999: {expected['models']['Ridge']['verdict']}" in printed
+    assert "Since 2000, tested once: The edge is gone." in printed
+    assert (tmp_path / "figures" / "demo.png").read_bytes().startswith(b"\x89PNG")

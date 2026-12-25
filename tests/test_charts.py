@@ -3,6 +3,7 @@ import itertools
 import json
 
 import matplotlib.colors
+import matplotlib.text
 import numpy as np
 import pandas as pd
 import pytest
@@ -65,6 +66,40 @@ def test_two_periods_share_one_scale_and_the_title_follows_the_numbers():
     assert fig.texts[0].get_text() == "Both times, the feared stocks swung most"
     changed = CH.danger_two_periods(before, before.replace(0.22, 0.41))         # the second group swung most
     assert changed.texts[0].get_text() == "The feared stocks did not always swing most"
+
+
+def test_the_main_picture_has_four_staircases_and_its_title_follows_the_numbers():
+    flat, rising = pd.Series([0.155, 0.121, 0.106, 0.116, 0.114]), pd.Series([0.19, 0.22, 0.25, 0.29, 0.40])
+    winners, swings = [flat, 1.5 * flat], [rising, 1.2 * rising]
+    fig = CH.main_picture(winners, swings)
+    assert [[text.get_text() for text in ax.texts] for ax in fig.axes] == [
+        ["16%", "12%", "11%", "12%", "11%"], ["23%", "18%", "16%", "17%", "17%"],
+        ["19%", "22%", "25%", "29%", "40%"], ["23%", "26%", "30%", "35%", "48%"]]
+    colors = [{matplotlib.colors.to_hex(bar.get_facecolor()) for bar in ax.patches} for ax in fig.axes]
+    assert colors == [{CH.BLUE}, {CH.BLUE}, {CH.ORANGE}, {CH.ORANGE}]
+    assert [ax.get_title(loc="left") for ax in fig.axes] == ["2013 to 2023", "2024 to November 2026"] * 2
+    assert [[ax.get_xticklabels()[k].get_text() for k in (0, 4)] for ax in fig.axes[1:3]] == [
+        ["Liked\nleast", "Liked\nmost"], ["Least\nfeared", "Most\nfeared"]]
+    places = [ax.get_position() for ax in fig.axes]
+    assert places[0].y0 == places[1].y0 > places[2].y1 and places[0].x0 == places[2].x0 < places[1].x0   # two rows
+    at = {text.get_text(): text.get_position()[1] for text in fig.texts}
+    for row, name, meaning in ((places[0], "Picking winners", "What each group earned a year, before trading costs"),
+                               (places[2], "Spotting danger", "How much prices swung, up or down, as a yearly rate")):
+        assert at[name] > at[meaning] > row.y1                                      # each row under its own heading
+    assert places[0].y0 > at["Spotting danger"]
+    for left, right in (fig.axes[:2], fig.axes[2:]):
+        assert left.get_ylim() == right.get_ylim() and left.get_ylim()[0] == 0      # each row has one scale
+    assert_readable(fig, [text for text in fig.findobj(matplotlib.text.Text) if text.get_visible()])
+
+    def title(winners, swings):
+        return CH.main_picture(winners, swings).texts[0].get_text()
+
+    assert title(winners, swings) == "The model can spot danger, but not winners"
+    almost = pd.Series([0.19, 0.22, 0.25, 0.40, 0.29])                           # the fourth group is the highest
+    assert title([flat, almost], swings) == "The model can spot danger, but not winners"
+    for other in ((winners, [rising, almost]), (winners, [flat, rising]),        # danger missed once
+                  ([flat, rising], swings), ([rising, flat], swings)):           # winners found once
+        assert title(*other) == "What the stocks did after the model ranked them"
 
 
 def test_every_third_month_is_orange():
@@ -247,7 +282,8 @@ def test_momentums_line_adds_up_every_months_gap_and_its_title_follows_the_numbe
 
 
 def test_the_pictures_are_drawn_from_the_saved_results(tmp_path, monkeypatch, capsys):
-    for name in ("REPLAY", "DANGER", "DANGER_FINAL", "EXPLAIN", "INDUSTRIES", "INDUSTRIES_FINAL"):
+    for name in ("RETURNS", "RETURNS_FINAL", "REPLAY", "DANGER", "DANGER_FINAL", "EXPLAIN", "INDUSTRIES",
+                 "INDUSTRIES_FINAL"):
         (tmp_path / name).mkdir()
         monkeypatch.setattr(CH, name, tmp_path / name)
     monkeypatch.setattr(CH, "DOCS", tmp_path / "docs")
@@ -255,6 +291,10 @@ def test_the_pictures_are_drawn_from_the_saved_results(tmp_path, monkeypatch, ca
     rng = np.random.default_rng(0)
     after_costs = pd.DataFrame(rng.normal(0.0005, 0.01, (len(days), 6)), index=days, columns=[*CH.LABELS, "RSP"])
     after_costs.to_csv(tmp_path / "REPLAY" / "after_costs.csv", index_label="date")
+    old, new, other = ({"fifths_before_costs": {f"fifth {k}": earned for k in range(1, 6)}}
+                       for earned in (0.11, 0.12, 0.13))
+    for name, saved in {"RETURNS": old, "RETURNS_FINAL": {"models": {"LightGBM": other, "Ridge": new}}}.items():
+        (tmp_path / name / "config_snapshot.json").write_text(json.dumps(saved), encoding="utf-8")
     for name, real_swing in {"DANGER": 0.2, "DANGER_FINAL": 0.3}.items():
         fifths = pd.DataFrame({"fifth": range(1, 6), "real_swing": real_swing, "big_falls": 0.01})
         fifths.to_csv(tmp_path / name / "fifths.csv", index=False)
@@ -285,6 +325,8 @@ def test_the_pictures_are_drawn_from_the_saved_results(tmp_path, monkeypatch, ca
     monkeypatch.setattr(CH, "winners_staircase", lambda one: drawn_from.append(one) or staircase(one))
     decade_bars, given = CH.by_decade, []
     monkeypatch.setattr(CH, "by_decade", lambda *both: given.extend(both) or decade_bars(*both))
+    main_picture, four = CH.main_picture, []
+    monkeypatch.setattr(CH, "main_picture", lambda *both: four.extend(itertools.chain(*both)) or main_picture(*both))
     ends = {}
     for name in ("hidden_bet", "random_pickers"):
         draw = getattr(CH, name)
@@ -293,9 +335,11 @@ def test_the_pictures_are_drawn_from_the_saved_results(tmp_path, monkeypatch, ca
     CH.main()
     drawn = sorted((tmp_path / "docs").iterdir())
     assert [p.name for p in drawn] == ["by_decade.png", "danger_2013_2023.png", "danger_two_periods.png",
-                                       "hidden_bet.png", "momentum_line.png", "random_pickers.png", "ten_thousand.png",
-                                       "three_month_pattern.png", "what_ridge_learned.png", "winners_1950_1999.png"]
+                                       "hidden_bet.png", "main.png", "momentum_line.png", "random_pickers.png",
+                                       "ten_thousand.png", "three_month_pattern.png", "what_ridge_learned.png",
+                                       "winners_1950_1999.png"]
     assert all(p.read_bytes().startswith(b"\x89PNG") for p in drawn)
+    assert [set(shown) for shown in four] == [{0.11}, {0.12}, {0.2}, {0.3}]      # ridge's winners, then danger
     assert [set(shown) for shown in drawn_from] == [{0.2}, {0.3}, {0.1}]         # old years, newest years, ridge
     assert ends == {"hidden_bet": "October 2026", "random_pickers": "September 2026"}
     assert set(given[0]["score"]) == {0.1} and given[1] == "The edge is gone."   # ridge's decades

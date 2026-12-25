@@ -4,8 +4,8 @@ Every picture has one message, written as its title in plain words, on a white b
 grid and with text that is large enough for a phone. Blue is for picking winners, orange for danger
 and grey for the rest.
 
-Run: python charts.py       reads the results saved by replay.py, danger.py, explain.py and industries.py;
-                            needs no prices or keys
+Run: python charts.py       reads the saved results of the experiments, the final runs, replay.py and
+                            explain.py; needs no prices or keys
 """
 from __future__ import annotations
 
@@ -23,6 +23,8 @@ import config as C
 BLUE, ORANGE, GREY = "#257de0", "#f47230", "#8c8c8c"
 INK, SOFT_INK, AXIS = "#191919", "#666666", "#c2c2c2"       # main text, other text, axis lines
 DOCS = C.ROOT / "docs"
+RETURNS = C.ROOT / "results" / "exp_004_ridge"
+RETURNS_FINAL = C.ROOT / "results" / "final_check"
 REPLAY = C.ROOT / "results" / "replay"
 DANGER = C.ROOT / "results" / "exp_007_danger"
 DANGER_FINAL = C.ROOT / "results" / "danger_final"
@@ -41,12 +43,18 @@ INPUTS = {"ret_12m": "Up over 12 months", "ret_6m": "Up over 6 months", "ret_3m"
           "trading_value": "Traded a lot", "volume_trend": "Trading is picking up"}
 
 
+def new_picture(title: str, subtitle: str, height: float = 5.6) -> Figure:
+    """A white picture with only its title and the lines below it, in the shared style. height is in inches."""
+    fig = Figure(figsize=(7.2, height), facecolor="white")
+    fig.text(0.03, 1 - 0.196 / height, title, fontsize=19, fontweight="bold", color=INK, va="top")
+    fig.text(0.03, 1 - 0.616 / height, subtitle, fontsize=14, color=SOFT_INK, va="top", linespacing=1.35)
+    return fig
+
+
 def new_chart(title: str, subtitle: str, box: tuple) -> tuple:
     """An empty chart in the shared style. box is the plot's (left, bottom, width, height), as
     shares of the picture."""
-    fig = Figure(figsize=(7.2, 5.6), facecolor="white")
-    fig.text(0.03, 0.965, title, fontsize=19, fontweight="bold", color=INK, va="top")
-    fig.text(0.03, 0.89, subtitle, fontsize=14, color=SOFT_INK, va="top", linespacing=1.35)
+    fig = new_picture(title, subtitle)
     return fig, add_plot(fig, box)
 
 
@@ -142,6 +150,41 @@ def danger_bars(ax, real_swing: pd.Series) -> None:
     bars(ax, real_swing.set_axis(["Least\nfeared", "", "", "", "Most\nfeared"]), ORANGE, "{:.0%}")
 
 
+def winner_bars(ax, yearly_return: pd.Series) -> None:
+    """One blue bar for each fifth of the model's ranking, from the least to the most liked."""
+    bars(ax, yearly_return.set_axis(["Liked\nleast", "", "", "", "Liked\nmost"]), BLUE, "{:.0%}")
+
+
+def two_periods(fig: Figure, draw, both: list[pd.Series], bottom: float, height: float, pad: float = 10) -> None:
+    """The same five groups in 2013 to 2023 and in the newest years, side by side on one scale. pad is the
+    space between the plots and the years above them, in points."""
+    plots = [add_plot(fig, (left, bottom, 0.45, height)) for left in (0.03, 0.52)]
+    for ax, heights, years in zip(plots, both, ("2013 to 2023", "2024 to November 2026")):
+        draw(ax, heights)
+        ax.set_title(years, loc="left", fontsize=15, color=INK, pad=pad)
+    lows, highs = zip(*(ax.get_ylim() for ax in plots))
+    for ax in plots:
+        ax.set_ylim(min(lows), max(highs))
+
+
+def main_picture(winners: list[pd.Series], swings: list[pd.Series]) -> Figure:
+    """The picture on top of the README: what the S&P 500 stocks in each fifth of ridge's two rankings did next,
+    in both periods. The title follows the numbers: ridge spots danger if the most feared fifth swung most both
+    times, and winners if the most liked fifth earned most at least once."""
+    danger, luck = ([group.idxmax() == group.index[-1] for group in both] for both in (swings, winners))
+    fig = new_picture("The model can spot danger, but not winners" if all(danger) and not any(luck) else
+                      "What the stocks did after the model ranked them",
+                      "Each month it sorted the S&P 500 stocks into five equal groups.\n"
+                      "Rising bars mean it knew something, flat bars mean it guessed", height=8.6)
+    for name, meaning, top in (("Picking winners", "What each group earned a year, before trading costs", 0.838),
+                               ("Spotting danger", "How much prices swung, up or down, as a yearly rate", 0.425)):
+        fig.text(0.03, top, name, fontsize=16, fontweight="bold", color=INK, va="top")
+        fig.text(0.03, top - 0.031, meaning, fontsize=14, color=SOFT_INK, va="top")
+    two_periods(fig, winner_bars, winners, bottom=0.522, height=0.192, pad=17)
+    two_periods(fig, danger_bars, swings, bottom=0.072, height=0.23, pad=17)
+    return fig
+
+
 def danger_staircase(real_swing: pd.Series) -> Figure:
     """How much the stocks in each fifth of the model's ranking really swung, on average."""
     fig, ax = new_chart("The stocks the model feared swung most",
@@ -156,17 +199,11 @@ def danger_two_periods(before: pd.Series, newest: pd.Series) -> Figure:
     """The same bars for 2013 to 2023 and for the newest years, side by side on one scale. The title
     follows the numbers: it says "both times" only if the most feared group swung most in both."""
     both_times = all(swing.idxmax() == swing.index[-1] for swing in (before, newest))
-    fig, left = new_chart("Both times, the feared stocks swung most" if both_times else
-                          "The feared stocks did not always swing most",
-                          "How much prices really swung in the next month, as a\n"
-                          "yearly rate, S&P 500 stocks in five equal groups", box=(0.03, 0.13, 0.45, 0.55))
-    right = add_plot(fig, (0.52, 0.13, 0.45, 0.55))
-    for ax, real_swing, years in [(left, before, "2013 to 2023"), (right, newest, "2024 to November 2026")]:
-        danger_bars(ax, real_swing)
-        ax.set_title(years, loc="left", fontsize=15, color=INK, pad=10)
-    top = max(left.get_ylim()[1], right.get_ylim()[1])
-    left.set_ylim(0, top)
-    right.set_ylim(0, top)
+    fig = new_picture("Both times, the feared stocks swung most" if both_times else
+                      "The feared stocks did not always swing most",
+                      "How much prices really swung in the next month, as a\n"
+                      "yearly rate, S&P 500 stocks in five equal groups")
+    two_periods(fig, danger_bars, [before, newest], bottom=0.13, height=0.55)
     return fig
 
 
@@ -272,7 +309,7 @@ def winners_staircase(yearly_return: pd.Series) -> Figure:
                         "Ridge's favourite industries did not rise most",
                         "What US industries earned a year before trading costs, ranked by\n"
                         "ridge every month and split into five equal parts, 1950 to 1999", box=(0.03, 0.13, 0.94, 0.62))
-    bars(ax, yearly_return.set_axis(["Liked\nleast", "", "", "", "Liked\nmost"]), BLUE, "{:.0%}")
+    winner_bars(ax, yearly_return)
     return fig
 
 
@@ -316,6 +353,11 @@ def momentum_line(gap: pd.Series, periods: pd.DataFrame) -> Figure:
     return fig
 
 
+def snapshot(folder) -> dict:
+    """The settings and the numbers that a run saved beside its tables."""
+    return json.loads((folder / "config_snapshot.json").read_text(encoding="utf-8"))
+
+
 def main() -> None:
     after_costs = pd.read_csv(REPLAY / "after_costs.csv", index_col="date", parse_dates=True)
     fifths = pd.read_csv(DANGER / "fifths.csv", index_col="fifth")
@@ -327,12 +369,14 @@ def main() -> None:
     weights = pd.read_csv(EXPLAIN / "ridge_weights.csv", index_col="retrained")
     industries = pd.read_csv(INDUSTRIES / "fifths.csv", index_col="fifth")
     decades = pd.read_csv(INDUSTRIES_FINAL / "by_decade.csv", index_col=["model", "decade"])
-    headline = json.loads((INDUSTRIES_FINAL / "config_snapshot.json").read_text(encoding="utf-8"))["headline"]
     gap = pd.read_csv(INDUSTRIES_FINAL / "winners_minus_losers.csv", index_col="month")["gap"]
     periods = pd.read_csv(INDUSTRIES_FINAL / "momentum_by_period.csv", index_col="period")
-    about = json.loads((EXPLAIN / "config_snapshot.json").read_text(encoding="utf-8"))
+    about = snapshot(EXPLAIN)
     bets_end, pickers_end = (f"{pd.Timestamp(about[end]):%B %Y}" for end in ("bet_last_day", "last_month"))
-    pictures = {"ten_thousand": ten_thousand(after_costs),
+    winners = [pd.Series(ridge["fifths_before_costs"])
+               for ridge in (snapshot(RETURNS), snapshot(RETURNS_FINAL)["models"]["Ridge"])]
+    pictures = {"main": main_picture(winners, [fifths["real_swing"], newest["real_swing"]]),
+                "ten_thousand": ten_thousand(after_costs),
                 "danger_2013_2023": danger_staircase(fifths["real_swing"]),
                 "danger_two_periods": danger_two_periods(fifths["real_swing"], newest["real_swing"]),
                 "three_month_pattern": three_month_pattern(pattern["link"]),
@@ -340,7 +384,7 @@ def main() -> None:
                 "random_pickers": random_pickers(pickers, luck, pickers_end),
                 "what_ridge_learned": what_ridge_learned(weights),
                 "winners_1950_1999": winners_staircase(industries["Ridge"]),
-                "by_decade": by_decade(decades.loc["Ridge"], headline),
+                "by_decade": by_decade(decades.loc["Ridge"], snapshot(INDUSTRIES_FINAL)["headline"]),
                 "momentum_line": momentum_line(gap, periods)}
     DOCS.mkdir(exist_ok=True)
     for name, fig in pictures.items():
