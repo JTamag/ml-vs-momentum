@@ -53,8 +53,8 @@ def test_the_rehearsal_treats_2022_and_2023_as_final_and_can_run_again(final_set
     assert not (final_setup / "results" / "final_check").exists()
 
 
-def test_only_the_final_runs_the_replay_and_explain_read_prices_from_2024_on(scripts):
+def test_only_the_final_runs_and_three_named_scripts_read_prices_from_2024_on(scripts):
     call = re.compile(r"(load_panel|benchmark_prices|french_momentum|get_prices)\([^)]*final\s*=(?!\s*False)")
     readers = [name for name, code in scripts().items() if call.search(code)]
     assert readers == [f"mvm/experiments/{name}.py" for name in (
-        "danger", "explain", "final_check", "industries", "replay", "with_financials")]
+        "danger", "explain", "final_check", "industries", "replay", "report_days", "with_financials")]
