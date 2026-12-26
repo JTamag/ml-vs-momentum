@@ -263,9 +263,9 @@ be tried on old years first. The years since 2000 stayed closed until every rule
   groups, years and costs (experiment 11). Ridge's Sharpe is 0.06 higher [-0.01, +0.14] and LightGBM's
   is about the same [-0.08, +0.07], so luck could explain both gaps. Ridge did rank the groups a
   little better, with a score of +0.092 against +0.082 (+0.010 [+0.001, +0.020]), but not by enough to
-  show in the returns. On 26 December 2026, after every other result was known, it was worked out for
-  the years since 2000 too. There it showed no clear edge over equal weight: its Sharpe is 0.01 higher
-  [-0.15, +0.16].
+  show in the returns. On 26 December 2026, after every other result was known, 12-month momentum was
+  worked out for the years since 2000 too. There it showed no clear edge over equal weight: its Sharpe
+  is 0.01 higher [-0.15, +0.16].
 - **Since 2000: neither does.** The headline was worded before the run: "The edge is gone." Ridge
   scored +0.028 (t-statistic 1.72) and LightGBM +0.021 (1.49). That is still a little above zero, but
   below the t-statistic of 2 that was set before the run, so luck could explain it. Before costs,
@@ -455,7 +455,8 @@ The rest of the code is in `mvm/`:
 - `explore.py`      distribution, volatility, autocorrelation (40 stocks)
 - `final_check.py`  every strategy once on January 2024 onwards (`--rehearsal` first); it
                     refuses a second run. Only it, its replay, `explain.py`, `danger.py --final`,
-                    `industries.py --final` and `with_financials.py --final` read data from 2024 on
+                    `industries.py --final`, `with_financials.py --final` and, for the simple rules on the
+                    industry groups, `paper_numbers.py` read data from 2024 on
 - `replay.py`       rebuilds experiments 3 to 5 and the final check exactly, to keep their daily
                     results, picks and scores, and the same tables with cash subtracted
 - `danger.py`       which stocks will swing the most next month: ridge and LightGBM against two simple
@@ -464,13 +465,16 @@ The rest of the code is in `mvm/`:
 - `explain.py`      why the two return models fell behind, from their saved results: their bets on known
                     styles, 1,000 random pickers to compare with, and what ridge learned each year
 - `industries.py`   the same two models on 49 industry groups instead of stocks, 1950 to 1999, and once on
-                    January 2000 to October 2026 (`--final`), years that no other run can open;
-                    `--momentum-12` holds momentum over 12 months against them in 1950 to 1999
+                    January 2000 to October 2026 (`--final`), years that only `paper_numbers.py` opens
+                    again, for the simple rules; `--momentum-12` holds momentum over 12 months against them
+                    in 1950 to 1999
 - `with_financials.py`  ridge and LightGBM on S&P 500 stocks with those five inputs, against the same models
                     without them, 2016 to 2023, and once on January 2024 to November 2026 (`--final`)
-- `paper_numbers.py`  the paper's numbers that no other file shows, with 90% ranges, from the saved results:
-                    average scores, how far the industries' scores fell, returns before costs, and ridge's score
-                    on its own training months, the only part that needs the price files. They are in
+- `paper_numbers.py`  the paper's numbers that no other file shows, with 90% and 95% ranges, from the saved
+                    results: average scores, how far the industries' scores fell, returns before costs, Sharpe
+                    ratios minus equal weight's, and ridge's score on its own training months, the only part
+                    that needs the price files. The simple rules on the industry groups are worked out again,
+                    with momentum over 12 months since 2000 (added later). All the numbers are in
                     `results/paper_numbers.csv`
 
 Everything else:

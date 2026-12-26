@@ -9,10 +9,11 @@ python -m mvm.experiments.final_check               the real run, January 2024 t
 Every strategy runs as before: momentum, equal weight, SPY and RSP, and ridge and LightGBM
 retrained each December (2023, 2024 and 2025) on earlier months only, choosing settings as in
 step 6. The first decision is 29 December 2023. The result is saved before it is printed, so a
-crash after seeing it cannot allow a second run. Five other scripts read data from 2024 on:
+crash after seeing it cannot allow a second run. Six other scripts read data from 2024 on:
 replay.py, which rebuilds the same run for its daily results, explain.py, which compares its picks
-with random ones, and danger.py --final, industries.py --final and with_financials.py --final, which
-came later. No model, input or setting changes after the real run.
+with random ones, danger.py --final, industries.py --final and with_financials.py --final, which
+came later, and paper_numbers.py, which works out the simple rules on the industry groups for the
+paper, with no model. No model, input or setting changes after the real run.
 """
 from __future__ import annotations
 

@@ -54,6 +54,6 @@ The final run for danger ran once on 24 December 2026 from commit `f1b1b44`, on 
 
 The final run for company financials ran once on 25 December 2026 from commit `461e992`, on the same years (results in `results/with_financials_final/`). `with_financials.py --final` refuses to run again.
 
-The industry groups have a lock of their own. Their file was downloaded once, on 25 December 2026, and runs to 30 October 2026, but `load_groups()` in `industries.py` returns nothing after 31 January 2000 unless it is called with `final=True`, which only `industries.py --final` does.
+The industry groups have a lock of their own. Their file was downloaded once, on 25 December 2026, and runs to 30 October 2026, but `load_groups()` in `industries.py` returns nothing after 31 January 2000 unless it is called with `final=True`, which only `industries.py --final` does and, since 26 December 2026, `paper_numbers.py`. That script works out the simple rules on those years for the paper. It was written after every other result was known, and it trains no model on them.
 
 The final run for industries ran once on 25 December 2026 from commit `ec71270`, covering 2000-01-04 to 2026-10-30 (results in `results/industries_final/`). `industries.py --final` refuses to run again, so there are no unseen years left in that file.
