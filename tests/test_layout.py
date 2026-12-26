@@ -8,6 +8,7 @@ from mvm import config as C
 from mvm.experiments import danger as DG
 from mvm.experiments import final_check as FC
 from mvm.experiments import industries as IND
+from mvm.experiments import report_days as RP
 from mvm.experiments import with_financials as W
 from mvm.sources import data as D
 from mvm.sources import financials as FIN
@@ -20,7 +21,8 @@ def test_the_settings_know_the_top_folder():
     assert C.DATA_DIR == C.ROOT / "data"
 
 
-@pytest.mark.parametrize("script, options", [(FC, []), (DG, ["--final"]), (IND, ["--final"]), (W, ["--final"])])
+@pytest.mark.parametrize("script, options", [(FC, []), (DG, ["--final"]), (IND, ["--final"]), (W, ["--final"]),
+                                             (RP, [])])
 def test_a_finished_final_run_is_found_and_refused(script, options, monkeypatch):
     """With the real results folder. Should a refusal ever fail, the run stops here before it reads a single number."""
     def stop(*args, **kwargs):

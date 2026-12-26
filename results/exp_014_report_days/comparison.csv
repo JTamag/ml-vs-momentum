@@ -1,0 +1,22 @@
+period,days,ranking,versus,score_diff,score_low,score_high,score_low_95,score_high_95,block_months,resamples,seed
+all months,all days,HAR + report_due,Standard formula (HAR),0.0182,0.0164,0.0201,0.0160,0.0204,6,10000,0
+all months,all days,HAR + report_due + usual_swing,Standard formula (HAR),0.0285,0.0256,0.0314,0.0251,0.0319,6,10000,0
+all months,all days,Ridge (22 inputs),Standard formula (HAR),0.0364,0.0318,0.0409,0.0308,0.0417,6,10000,0
+all months,all days,Ridge (22 inputs),HAR + report_due,0.0182,0.0146,0.0218,0.0139,0.0224,6,10000,0
+all months,all days,Ridge (22 inputs),HAR + report_due + usual_swing,0.0079,0.0052,0.0106,0.0046,0.0112,6,10000,0
+2013 to 2023,all days,HAR + report_due,Standard formula (HAR),0.0179,0.0159,0.0199,0.0155,0.0203,6,10000,0
+2013 to 2023,all days,HAR + report_due + usual_swing,Standard formula (HAR),0.0283,0.0253,0.0313,0.0247,0.0319,6,10000,0
+2013 to 2023,all days,Ridge (22 inputs),Standard formula (HAR),0.0362,0.0311,0.0412,0.0301,0.0421,6,10000,0
+2013 to 2023,all days,Ridge (22 inputs),HAR + report_due,0.0183,0.0141,0.0224,0.0134,0.0231,6,10000,0
+2013 to 2023,all days,Ridge (22 inputs),HAR + report_due + usual_swing,0.0079,0.0047,0.0111,0.0040,0.0117,6,10000,0
+2024 to 2026,all days,HAR + report_due,Standard formula (HAR),0.0194,0.0164,0.0223,0.0159,0.0230,6,10000,0
+2024 to 2026,all days,HAR + report_due + usual_swing,Standard formula (HAR),0.0293,0.0238,0.0347,0.0229,0.0358,6,10000,0
+2024 to 2026,all days,Ridge (22 inputs),Standard formula (HAR),0.0371,0.0288,0.0452,0.0271,0.0467,6,10000,0
+2024 to 2026,all days,Ridge (22 inputs),HAR + report_due,0.0178,0.0117,0.0239,0.0106,0.0252,6,10000,0
+2024 to 2026,all days,Ridge (22 inputs),HAR + report_due + usual_swing,0.0078,0.0034,0.0122,0.0025,0.0130,6,10000,0
+all months,without the report days,Ridge (22 inputs),Standard formula (HAR),0.0189,0.0166,0.0213,0.0161,0.0216,6,10000,0
+2013 to 2023,without the report days,Ridge (22 inputs),Standard formula (HAR),0.0187,0.0162,0.0212,0.0157,0.0216,6,10000,0
+2024 to 2026,without the report days,Ridge (22 inputs),Standard formula (HAR),0.0197,0.0148,0.0244,0.0137,0.0253,6,10000,0
+all months,without the control days,Ridge (22 inputs),Standard formula (HAR),0.0374,0.0327,0.0420,0.0318,0.0428,6,10000,0
+2013 to 2023,without the control days,Ridge (22 inputs),Standard formula (HAR),0.0372,0.0320,0.0423,0.0310,0.0432,6,10000,0
+2024 to 2026,without the control days,Ridge (22 inputs),Standard formula (HAR),0.0380,0.0296,0.0462,0.0280,0.0477,6,10000,0

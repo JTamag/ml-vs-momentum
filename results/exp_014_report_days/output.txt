@@ -1,0 +1,70 @@
+Exploratory, on years already used. Run once
+Do the companies' own quarterly reports explain the three-month pattern in danger, and does the standard formula (HAR) catch up with ridge once it knows about them?
+165 months with saved scores: 131 of exp_007_danger (decided 2012-12-31 to 2023-10-31) and 34 of danger_final (decided 2023-12-29 to 2026-09-30). All together decide
+Checks: HAR and ridge, trained again, repeat the saved monthly scores (largest difference: 5e-09 in 2013 to 2023, 5e-09 in 2024 to 2026), and the pattern on all days repeats both saved files
+
+PART A. How well the swing of each past month (1 to 12 months before) goes with next month's, all months:
+months_before                1      2      3      4      5      6      7      8      9      10     11     12
+days                                                                                                        
+all days                 +0.139 +0.113 +0.192 +0.043 +0.032 +0.106 -0.012 -0.015 +0.081 -0.041 -0.045 +0.092
+without the report days  +0.235 +0.164 +0.135 +0.071 +0.048 +0.028 -0.002 -0.009 -0.012 -0.037 -0.035 -0.009
+without the control days +0.134 +0.112 +0.192 +0.043 +0.033 +0.108 -0.011 -0.015 +0.083 -0.038 -0.044 +0.096
+
+The size of the pattern (months 3, 6, 9 and 12 minus the months between them):
+              all days  without the report days  without the control days
+period                                                                   
+all months       0.107                    0.007                     0.108
+2013 to 2023     0.106                    0.008                     0.108
+2024 to 2026     0.110                    0.002                     0.111
+
+The share of it that is taken away by leaving out these days:
+              without the report days  without the control days
+period                                                         
+all months                        93%                       -1%
+2013 to 2023                      92%                       -1%
+2024 to 2026                      98%                       -1%
+
+SENTENCE 1: The three-month pattern comes from the companies' own quarterly reports.
+
+PART B. Score of each ranking (rank correlation with the real swings, each month, averaged):
+                                all months  2013 to 2023  2024 to 2026
+Standard formula (HAR)               0.669         0.665         0.687
+HAR + report_due                     0.688         0.683         0.706
+HAR + report_due + usual_swing       0.698         0.693         0.716
+Ridge (22 inputs)                    0.706         0.701         0.724
+
+Differences, with ranges (10,000 resamples of 6-month blocks, seed 0); the 90% range over all months decides:
+  HAR + report_due minus Standard formula (HAR)
+    all months    +0.0182   90% [+0.0164, +0.0201]   95% [+0.0160, +0.0204]
+    2013 to 2023  +0.0179   90% [+0.0159, +0.0199]   95% [+0.0155, +0.0203]
+    2024 to 2026  +0.0194   90% [+0.0164, +0.0223]   95% [+0.0159, +0.0230]
+  HAR + report_due + usual_swing minus Standard formula (HAR)
+    all months    +0.0285   90% [+0.0256, +0.0314]   95% [+0.0251, +0.0319]
+    2013 to 2023  +0.0283   90% [+0.0253, +0.0313]   95% [+0.0247, +0.0319]
+    2024 to 2026  +0.0293   90% [+0.0238, +0.0347]   95% [+0.0229, +0.0358]
+  Ridge (22 inputs) minus Standard formula (HAR)
+    all months    +0.0364   90% [+0.0318, +0.0409]   95% [+0.0308, +0.0417]
+    2013 to 2023  +0.0362   90% [+0.0311, +0.0412]   95% [+0.0301, +0.0421]
+    2024 to 2026  +0.0371   90% [+0.0288, +0.0452]   95% [+0.0271, +0.0467]
+  Ridge (22 inputs) minus HAR + report_due
+    all months    +0.0182   90% [+0.0146, +0.0218]   95% [+0.0139, +0.0224]
+    2013 to 2023  +0.0183   90% [+0.0141, +0.0224]   95% [+0.0134, +0.0231]
+    2024 to 2026  +0.0178   90% [+0.0117, +0.0239]   95% [+0.0106, +0.0252]
+  Ridge (22 inputs) minus HAR + report_due + usual_swing
+    all months    +0.0079   90% [+0.0052, +0.0106]   95% [+0.0046, +0.0112]
+    2013 to 2023  +0.0079   90% [+0.0047, +0.0111]   95% [+0.0040, +0.0117]
+    2024 to 2026  +0.0078   90% [+0.0034, +0.0122]   95% [+0.0025, +0.0130]
+
+How often each new input was known: report_due 99.6%, usual_swing 99.6%
+
+SENTENCE 2: Told about the reports, the standard formula makes up 78% of ridge's lead.
+
+PART C. Only shown, decides nothing. Ridge minus HAR when both are trained and scored on the swings without some days:
+  without the report days (all months: ridge 0.733, HAR 0.714)
+    all months    +0.0189   90% [+0.0166, +0.0213]   95% [+0.0161, +0.0216]
+    2013 to 2023  +0.0187   90% [+0.0162, +0.0212]   95% [+0.0157, +0.0216]
+    2024 to 2026  +0.0197   90% [+0.0148, +0.0244]   95% [+0.0137, +0.0253]
+  without the control days (all months: ridge 0.700, HAR 0.662)
+    all months    +0.0374   90% [+0.0327, +0.0420]   95% [+0.0318, +0.0428]
+    2013 to 2023  +0.0372   90% [+0.0320, +0.0423]   95% [+0.0310, +0.0432]
+    2024 to 2026  +0.0380   90% [+0.0296, +0.0462]   95% [+0.0280, +0.0477]

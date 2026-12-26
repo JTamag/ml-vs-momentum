@@ -115,10 +115,33 @@ weights in the same way as the model, but it sees 4 numbers for each stock inste
   Marvell Technology, Lumentum, Intel, Ciena, Micron Technology, Bloom Energy, Western Digital,
   Corning and Seagate Technology. This is not scored, because December was not over.
 - **Stocks swing again every third month.** Beyond a stock's usual swing, the months 3, 6, 9 and 12
-  before say more about the next month than the months around them. A likely reason is that companies
-  report their results every three months.
+  before say more about the next month than the months around them. Companies report their results every
+  three months, and the test below the picture asks whether that is the reason.
 
 <img src="docs/three_month_pattern.png" width="480" alt="Twelve bars, one for each of the last 12 months: how much that month tells about next month's swing. The bars for 3, 6, 9 and 12 months before stand out.">
+
+**Do the quarterly reports explain that pattern?** (`report_days.py`, experiment 14: exploratory, on
+years already used.) The possible answers were worded before the run, and all 165 months together
+decided between them:
+- **"The three-month pattern comes from the companies' own quarterly reports."** The size of the pattern
+  is how much closer the months 3, 6, 9 and 12 before are tied to the next month than the months between
+  them. Leaving out the report days (the day of each announcement and the trading day after it) takes
+  away 93% of it. Leaving out two other days instead takes nothing away.
+- **"Told about the reports, the standard formula makes up 78% of ridge's lead."** Told whether a report
+  is due next month, HAR gains +0.018 [+0.016, +0.020]. Told also how much the stock usually swings in
+  such a month (one with a report, or one without), it gains +0.029 [+0.026, +0.031]. Before rounding,
+  that is 78% of the model's lead over HAR, +0.036 [+0.032, +0.041]. The model still scores +0.008
+  [+0.005, +0.011] more.
+
+| | All 165 months | 2013 to 2023 | 2024 to November 2026 |
+|---|---:|---:|---:|
+| Size of the pattern, all days | 0.107 | 0.106 | 0.110 |
+| Size without the report days | 0.007 | 0.008 | 0.002 |
+| Size without two other days (ten trading days earlier) | 0.108 | 0.108 | 0.111 |
+| Score of the standard formula (HAR) | 0.669 | 0.665 | 0.687 |
+| HAR, told whether a report is due next month | 0.688 | 0.683 | 0.706 |
+| HAR, told that and how much the stock usually swings in such a month | 0.698 | 0.693 | 0.716 |
+| **The model** | 0.706 | 0.701 | 0.724 |
 
 ### 2. Winners among S&P 500 stocks, 2013 to November 2026
 
@@ -323,7 +346,8 @@ counts only from the day it was filed. Companies file the same thing under diffe
 `financials.py` picks each figure by fixed rules, set before any model saw a number. Of 40 random yearly
 reports held beside the printed ones, 37 have all four figures right, counting three judgment calls that
 are marked in [the list](reference/sec_check.csv). In both runs, each of the five inputs was known for
-about 98% of the stocks or more.
+about 98% of the stocks or more. The days on which the companies announced their results come from the
+same service (`report_dates.py`).
 
 ## The method
 
@@ -352,13 +376,14 @@ about 98% of the stocks or more.
 - **Cash:** the Sharpe ratio uses daily returns minus the Treasury bill rate in Kenneth French's
   daily factors. The saved tables of experiments 1 to 5 and the final check do not subtract it.
   The tables above do: they are the same runs, rebuilt exactly, from `results/replay/`.
-- **Experiments tried:** thirteen runs in total, all in `results/runs.csv` and `log.md`. They cover
+- **Experiments tried:** fourteen runs in total, all in `results/runs.csv` and `log.md`. They cover
   five strategy versions on stocks (momentum on the 40 stocks, the same with a trend filter,
   momentum on the index members, ridge and LightGBM), the final check, two runs of the danger
   rankings (2013-2023, then once on 2024-2026), which are not a strategy, two runs of ridge and
   LightGBM on industry groups (1950-1999, then once on 2000-2026), momentum over 12 months on the
-  industry groups (1950-1999), and two runs of ridge and LightGBM on stocks without and with company
-  financials (2016-2023, then once on 2024-2026). The demo repeats part of experiment 9, so it is not a
+  industry groups (1950-1999), two runs of ridge and LightGBM on stocks without and with company
+  financials (2016-2023, then once on 2024-2026), and the exploratory test of the quarterly reports
+  (danger again, on the same months as before). The demo repeats part of experiment 9, so it is not a
   new one.
 
 ## Reproduce it
@@ -371,7 +396,8 @@ next to `demo.py`:
     NASDAQ_DATA_LINK_API_KEY=...
     SEC_CONTACT=Your Name you@example.com
 
-The last line is only for `sec.py`: the SEC asks programs to say who they are, and nobody else gets it.
+The last line is only for `sec.py` and `report_dates.py`: the SEC asks programs to say who they are, and
+nobody else gets it.
 Install as for the demo. Then, in order:
 
 ```powershell
@@ -397,6 +423,8 @@ python -m mvm.sources.financials                              # five inputs from
 python -m mvm.experiments.with_financials                     # experiment 12: both models with those five inputs and without
 python -m mvm.experiments.with_financials --rehearsal         # the financials final run's code on 2022-2023
 python -m mvm.experiments.with_financials --final             # once; refuses if results/with_financials_final/ exists
+python -m mvm.sources.report_dates                            # the days of the quarterly reports, from the SEC (55 MB); resumes
+python -m mvm.experiments.report_days                         # experiment 14, once; refuses if results/exp_014_report_days/ exists
 python -m mvm.charts                                          # draws the pictures in docs/ from the saved results
 ```
 
@@ -407,7 +435,8 @@ download may differ slightly from ours; compare its fingerprint with the one in 
 price files themselves are not in this repo, because Tiingo's free data may not be shared. `replay.py`
 and `explain.py` run only on our price files. The first rebuilds those four runs, checks that every line
 of their saved tables comes out the same, and then keeps their daily results in `results/replay/`. The
-second starts from those daily results, so it needs no training. `industries.py` downloads its files once
+second starts from those daily results, so it needs no training. `report_days.py` needs our price files too:
+it stops if danger's saved scores do not come out the same. `industries.py` downloads its files once
 and never refreshes them. They grow every month, so its fingerprint will differ from ours too.
 
 `python -m mvm.engine.walkforward` with no options checks that momentum run through the walk-forward
@@ -421,8 +450,9 @@ code gives exactly the backtest's returns. `python -m mvm.experiments.explore` p
 The tests run on made-up prices and company reports, with no download. They cover the signals, the execution
 delay, costs, drifting weights, companies that leave, the ranges, the inputs, the walk-forward
 gap and leak tests, both models, the report, the one-run rule of the final runs, the replay, the
-danger rankings, the hidden bets, the random pickers, the industry groups with their lock, the SEC
-downloads, the company figures and the models that see them, the demo and the pictures.
+danger rankings, the days of the quarterly reports, the hidden bets, the random pickers, the industry
+groups with their lock, the SEC downloads, the company figures and the models that see them, the demo
+and the pictures.
 GitHub Actions runs them on every push.
 
 ## Files
@@ -439,6 +469,8 @@ The rest of the code is in `mvm/`:
 - `sec.py`          downloads company reports from the SEC and finds who files them for each company
 - `financials.py`   five inputs from those reports (profit, its change, growth in revenue and assets, debt),
                     each known only from the day it was filed
+- `report_dates.py` the days on which the companies announced their quarterly results, from the SEC's lists
+                    of filings, and whether a stock's next report is due in the coming month
 
 `mvm/engine/`, the backtest, the models and their reports:
 - `baseline.py`     monthly top-N momentum and the backtest (drift, costs, companies that leave)
@@ -455,13 +487,15 @@ The rest of the code is in `mvm/`:
 - `explore.py`      distribution, volatility, autocorrelation (40 stocks)
 - `final_check.py`  every strategy once on January 2024 onwards (`--rehearsal` first); it
                     refuses a second run. Only it, its replay, `explain.py`, `danger.py --final`,
-                    `industries.py --final`, `with_financials.py --final` and, for the simple rules on the
-                    industry groups, `paper_numbers.py` read data from 2024 on
+                    `industries.py --final`, `with_financials.py --final`, `report_days.py` and, for the
+                    simple rules on the industry groups, `paper_numbers.py` read data from 2024 on
 - `replay.py`       rebuilds experiments 3 to 5 and the final check exactly, to keep their daily
                     results, picks and scores, and the same tables with cash subtracted
 - `danger.py`       which stocks will swing the most next month: ridge and LightGBM against two simple
                     guesses, through the same walk-forward test, and once on January 2024 to November
                     2026 (`--final`)
+- `report_days.py`  exploratory, on years already used, run once: danger's three-month pattern without the
+                    days of the quarterly reports, and the standard formula (HAR) told when a report is due
 - `explain.py`      why the two return models fell behind, from their saved results: their bets on known
                     styles, 1,000 random pickers to compare with, and what ridge learned each year
 - `industries.py`   the same two models on 49 industry groups instead of stocks, 1950 to 1999, and once on

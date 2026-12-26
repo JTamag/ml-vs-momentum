@@ -12,3 +12,4 @@ id,date,name,git_commit,dirty,data_fingerprint,note
 11,2026-12-25,exp_011_industries_momentum_12,1315bf5,False,f799b441c3eb,"industry groups, 1950-1999: momentum over 12 months instead of 6, against experiment 9"
 12,2026-12-25,exp_012_with_financials,d5fff89,False,7750f3d40b40,"ridge and LightGBM with five inputs from company reports, against the same models without them, top 50, 2016-2023"
 13,2026-12-25,with_financials_final,461e992,False,7750f3d40b40,"company financials, final run: the four versions of experiment 12 with nothing changed, January 2024 to November 2026, run once"
+14,2026-12-26,exp_014_report_days,d0c08ab,False,7750f3d40b40,"exploratory, on years already used: danger's three-month pattern without the days of the quarterly reports, and HAR told when a report is due, 2013 to November 2026, run once"
