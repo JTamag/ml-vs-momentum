@@ -145,8 +145,8 @@ stocks, chosen every month):
 <img src="docs/ten_thousand.png" width="600" alt="Line chart of what $10,000 became after trading costs, January 2013 to November 2026: the S&P 500 $63,400, equal weight $50,900, momentum $48,300, ridge $29,300 and LightGBM $23,100.">
 
 - **The models could not rank stocks.** Ridge scored +0.001 in 2013 to 2023 (t-statistic 0.05) and
-  LightGBM +0.010 (0.97). On its own training months ridge scored +0.045: most of what looked like
-  skill was fitted noise.
+  LightGBM +0.010 (0.97). On the months they had learned from, the 11 ridge models scored +0.037 on
+  average: most of what looked like skill was fitted noise.
 - **Their favourite stocks did not do best.** In 2013 to 2023, the fifth that ridge liked least
   returned the most (+15.5% a year before costs), and LightGBM's favourite fifth returned the least
   (+10.6%).
