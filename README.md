@@ -14,15 +14,17 @@ guess.
 
 The model in the picture is ridge. It takes measures of each stock's price and trading over the last
 year, gives each one a weight and adds them up. A second model, LightGBM, combines many small decision
-trees, and it tells the same story in every test.
+trees, and its results lead to the same conclusions.
 
 1. **The model ranks next month's danger a little better than the simple guesses do.** Danger means
    big moves, up or down, not only falls. On a scale where 0 is guessing and 1 is a perfect order,
    the model scored 0.70 in 2013 to 2023 and 0.72 in 2024 to November 2026. Guessing that every
-   stock will be as wild as it was last year already scores 0.65 and 0.68, and the standard formula
-   from textbooks scores 0.66 and 0.69.
+   stock will be as wild as it was last year already scores 0.65 and 0.68, and a simple version of
+   the standard formula from textbooks (HAR) scores 0.66 and 0.69. Most of the model's lead comes
+   from seeing more information, the stock's swing in each of the last 12 months, and not from
+   machine learning itself.
 
-2. **Picking winners fails on today's big stocks: neither model shows skill of its own.** After
+2. **Picking winners in the S&P 500 fails: neither model shows skill of its own.** After
    trading costs, ridge earned 8.1% a year in 2013 to 2023 and 8.0% in 2024 to November 2026. Owning
    every stock equally earned 12.2% and 13.3%. On the same scale from 0 to 1, ridge scored 0.00 both
    times, and trading cost it about 3 points a year. Of 1,000 pickers who drew their stocks at
@@ -35,9 +37,10 @@ trees, and it tells the same story in every test.
    (momentum) and 12.9% for owning every group equally. That shows that the method works, not that
    anyone could have got rich: trading cost far more back then, and nobody could easily buy a whole
    industry. It did not take machine learning either: picking the ten that had risen most over 12
-   months earned 17.8%, and that simple rule kept up with ridge. From 2000 to October 2026, ridge
-   earned 9.2%, against 10.1% for six-month momentum and 10.2% for every group equally. "Gone" means
-   that there is no proof of an edge any more, not that it is surely zero.
+   months earned 17.8%, and that simple rule earned as much as ridge, although it ranked the groups
+   slightly worse. From 2000 to October 2026, ridge earned 9.2%, against 10.1% for six-month momentum
+   and 10.2% for every group equally. "Gone" means that there is no proof of an edge any more. A faint
+   pattern may remain, but it did not pay after costs.
 
 The newest years of each test were run only once, after all the rules were fixed. For danger and for
 company financials, 2024 to 2026 had been used once before, for the models that pick winners from prices
@@ -83,8 +86,9 @@ danger model beats a simple guess only if the range of the difference in score i
 Every month, the model ranks the stocks by how much their prices will swing over the next month. It
 is ridge with 22 inputs: the ten listed under [the method](#the-method), and the stock's swing in
 each of the last 12 months. Two simple guesses are scored beside it: that each stock will swing as
-much as it did over the last year, and the standard formula, called HAR in textbooks, which weighs
-its swings over the last 5, 21, 63 and 252 trading days.
+much as it did over the last year, and a simple version of the standard formula, called HAR in
+textbooks, which weighs its swings over the last 5, 21, 63 and 252 trading days. HAR learns its
+weights in the same way as the model, but it sees 4 numbers for each stock instead of 22.
 
 | Score | 2013 to 2023 | 2024 to November 2026 |
 |---|---:|---:|
@@ -98,6 +102,10 @@ its swings over the last 5, 21, 63 and 252 trading days.
 
 - **The win is small, but steady.** All four ranges are fully above zero. The simple guesses already
   see most of the danger, so it does not take machine learning to see it.
+- **Most of the win comes from more information.** With only the ten inputs, ridge did no better than
+  HAR, so its lead comes from the last 12 monthly swings. LightGBM sees the same 22 inputs as ridge
+  and scored only a little higher: +0.007 [+0.005, +0.009] in 2013 to 2023 and +0.008 [+0.006, +0.010]
+  in 2024 to November 2026. This comparison was made after the results were known.
 - **The real test is 2024 to November 2026, run once.** Quick checks had already looked at danger in
   2013 to 2023. The newest years had been used once before, for the models that pick winners.
 - **What danger looked like.** Of the fifth it feared most, 3.6% fell by 20% or more in a month in
@@ -146,7 +154,7 @@ stocks, chosen every month):
 
 - **The models could not rank stocks.** Ridge scored +0.001 in 2013 to 2023 (t-statistic 0.05) and
   LightGBM +0.010 (0.97). On the months they had learned from, the 11 ridge models scored +0.037 on
-  average: most of what looked like skill was fitted noise.
+  average. What they learned did not hold in new months: it was noise, or a pattern that did not last.
 - **Their favourite stocks did not do best.** In 2013 to 2023, the fifth that ridge liked least
   returned the most (+15.5% a year before costs), and LightGBM's favourite fifth returned the least
   (+10.6%).
@@ -246,6 +254,7 @@ be tried on old years first. The years since 2000 stayed closed until every rule
 | LightGBM | 8.1% | 0.40 | -50.4% | -0.10 [-0.23, +0.03] | -0.07 [-0.21, +0.07] |
 | Momentum | 10.1% | 0.47 | -59.5% | | |
 | Equal weight | 10.2% | 0.50 | -57.2% | | |
+| Added later: momentum over 12 months | 11.1% | 0.51 | -56.8% | +0.01 [-0.15, +0.16] | |
 
 - **1950 to 1999: both models pass the rule.** Ridge scored +0.092 (t-statistic 8.50) and LightGBM
   +0.086 (9.01). Quick checks had already looked at these years, so they are not the real test.
@@ -254,11 +263,14 @@ be tried on old years first. The years since 2000 stayed closed until every rule
   groups, years and costs (experiment 11). Ridge's Sharpe is 0.06 higher [-0.01, +0.14] and LightGBM's
   is about the same [-0.08, +0.07], so luck could explain both gaps. Ridge did rank the groups a
   little better, with a score of +0.092 against +0.082 (+0.010 [+0.001, +0.020]), but not by enough to
-  show in the returns. The years since 2000 were for one run only, so 12-month momentum was not tried
-  on them.
+  show in the returns. On 26 December 2026, after every other result was known, it was worked out for
+  the years since 2000 too. There it showed no clear edge over equal weight: its Sharpe is 0.01 higher
+  [-0.15, +0.16].
 - **Since 2000: neither does.** The headline was worded before the run: "The edge is gone." Ridge
   scored +0.028 (t-statistic 1.72) and LightGBM +0.021 (1.49). That is still a little above zero, but
-  below the t-statistic of 2 that was set before the run, so luck could explain it.
+  below the t-statistic of 2 that was set before the run, so luck could explain it. Before costs,
+  ridge earned 11.5% a year against 10.3% for equal weight. So a faint pattern may remain, but it did
+  not pay after costs.
 - **Momentum itself went flat.** Large US companies that had risen most over the last year beat those
   that had risen least by 7.7 points a year in 1927 to 1999 [+4.3, +11.0], and by only 0.8 points
   since 2000 [-5.1, +6.3].
@@ -274,8 +286,10 @@ be tried on old years first. The years since 2000 stayed closed until every rule
 The first version of this project tested top-10 momentum on 40 of today's large caps, picked
 with hindsight, over 2010-2026: 20.1% a year, against 14.9% for SPY. On the companies that were
 really in the S&P 500 each day, including the ones that later left, the same idea made 11.1% a
-year over 2013-2023, against 13.4% for SPY. The periods differ a little, but most of the gap is
-the list: stocks that are large today are the ones that went up.
+year over 2013-2023, against 13.4% for SPY. The two tests are not the same: the years differ, and
+the first one held 10 stocks while the second held 50. But the list alone was already a big help:
+owning those 40 stocks equally made 18.1% a year before costs. Stocks that are large today are the
+ones that went up.
 
 ## The data
 

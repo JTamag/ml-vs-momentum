@@ -1,57 +1,79 @@
-part,period,name,minus,measure,value,low,high,first,last,count
-winners,2013 to 2023,Ridge,,score,0.00066002606,-0.018193991,0.019417563,2012-12-31,2023-10-31,131
-winners,2013 to 2023,LightGBM,,score,0.0096620964,-0.0060271809,0.024727882,2012-12-31,2023-10-31,131
-winners,2024 to 2026,Ridge,,score,0.0034100386,-0.022495124,0.029760695,2023-12-29,2026-09-30,34
-winners,2024 to 2026,LightGBM,,score,0.009857969,-0.0093578964,0.029446454,2023-12-29,2026-09-30,34
-danger,2013 to 2023,Ridge (22 inputs),,score,0.70109373,0.68640799,0.7161514,2012-12-31,2023-10-31,131
-danger,2013 to 2023,Ridge (10 old inputs),,score,0.66447605,0.6479156,0.68135721,2012-12-31,2023-10-31,131
-danger,2013 to 2023,LightGBM (22 inputs),,score,0.70790209,0.69382871,0.72241135,2012-12-31,2023-10-31,131
-danger,2013 to 2023,Same as last year,,score,0.64691749,0.63132894,0.6626415,2012-12-31,2023-10-31,131
-danger,2013 to 2023,Standard formula (HAR),,score,0.66486301,0.64895822,0.68122164,2012-12-31,2023-10-31,131
-danger,2013 to 2023,Ridge (22 inputs),Standard formula (HAR),score,0.036230726,0.031074452,0.041202973,2012-12-31,2023-10-31,131
-danger,2013 to 2023,Ridge (10 old inputs),Standard formula (HAR),score,-0.00038695863,-0.0040127048,0.0032411703,2012-12-31,2023-10-31,131
-danger,2013 to 2023,LightGBM (22 inputs),Standard formula (HAR),score,0.043039083,0.037711051,0.048427233,2012-12-31,2023-10-31,131
-danger,2013 to 2023,Same as last year,Standard formula (HAR),score,-0.017945513,-0.023046546,-0.013055239,2012-12-31,2023-10-31,131
-danger,2024 to 2026,Ridge (22 inputs),,score,0.72361872,0.70260978,0.74590998,2023-12-29,2026-09-30,34
-danger,2024 to 2026,Ridge (10 old inputs),,score,0.6840822,0.66002764,0.70999017,2023-12-29,2026-09-30,34
-danger,2024 to 2026,LightGBM (22 inputs),,score,0.73158723,0.70996114,0.75430874,2023-12-29,2026-09-30,34
-danger,2024 to 2026,Same as last year,,score,0.67914716,0.65291192,0.70703625,2023-12-29,2026-09-30,34
-danger,2024 to 2026,Standard formula (HAR),,score,0.68650131,0.65889411,0.71688102,2023-12-29,2026-09-30,34
-danger,2024 to 2026,Ridge (22 inputs),Standard formula (HAR),score,0.03711741,0.028754748,0.045200597,2023-12-29,2026-09-30,34
-danger,2024 to 2026,Ridge (10 old inputs),Standard formula (HAR),score,-0.0024191129,-0.0086848305,0.0035842242,2023-12-29,2026-09-30,34
-danger,2024 to 2026,LightGBM (22 inputs),Standard formula (HAR),score,0.04508592,0.036827802,0.052967654,2023-12-29,2026-09-30,34
-danger,2024 to 2026,Same as last year,Standard formula (HAR),score,-0.0073541526,-0.012796784,-0.0017495589,2023-12-29,2026-09-30,34
-industries,1950 to 1999,Ridge,,score,0.092025643,0.073956437,0.11024652,1949-12-31,1999-11-30,600
-industries,1950 to 1999,LightGBM,,score,0.086342183,0.070751379,0.10190011,1949-12-31,1999-11-30,600
-industries,2000 to 2026,Ridge,,score,0.02814451,0.0052108368,0.050884211,1999-12-31,2026-08-31,321
-industries,2000 to 2026,LightGBM,,score,0.021219722,0.0001522347,0.041850547,1999-12-31,2026-08-31,321
-industries,1950 to 1999 minus 2000 to 2026,Ridge,,score,0.063881133,0.03473909,0.092325142,1949-12-31,2026-08-31,921
-industries,1950 to 1999 minus 2000 to 2026,LightGBM,,score,0.065122461,0.039371629,0.090555276,1949-12-31,2026-08-31,921
-before costs,2013 to 2023,Ridge,,yearly return,0.113168,,,2013-01-03,2023-12-29,2767
-before costs,2013 to 2023,LightGBM,,yearly return,0.095870575,,,2013-01-03,2023-12-29,2767
-before costs,2013 to 2023,Momentum,,yearly return,0.13300924,,,2013-01-03,2023-12-29,2767
-before costs,2013 to 2023,Equal weight,,yearly return,0.12397651,,,2013-01-03,2023-12-29,2767
-before costs,2013 to 2023,SPY,,yearly return,0.13399477,,,2013-01-03,2023-12-29,2767
-before costs,2013 to 2023,RSP,,yearly return,0.11999953,,,2013-01-03,2023-12-29,2767
-before costs,2013 to 2023,Ridge,Equal weight,Sharpe,-0.13330097,-0.30411399,0.017420027,2013-01-03,2023-12-29,2767
-before costs,2013 to 2023,LightGBM,Equal weight,Sharpe,-0.18874546,-0.36666577,-0.037126034,2013-01-03,2023-12-29,2767
-before costs,2024 to 2026,Ridge,,yearly return,0.11158795,,,2024-01-03,2026-11-30,730
-before costs,2024 to 2026,LightGBM,,yearly return,0.12029368,,,2024-01-03,2026-11-30,730
-before costs,2024 to 2026,Momentum,,yearly return,0.17896702,,,2024-01-03,2026-11-30,730
-before costs,2024 to 2026,Equal weight,,yearly return,0.13551294,,,2024-01-03,2026-11-30,730
-before costs,2024 to 2026,SPY,,yearly return,0.17650844,,,2024-01-03,2026-11-30,730
-before costs,2024 to 2026,RSP,,yearly return,0.13472655,,,2024-01-03,2026-11-30,730
-before costs,2024 to 2026,Ridge,Equal weight,Sharpe,-0.23755944,-0.71878032,0.19063458,2024-01-03,2026-11-30,730
-before costs,2024 to 2026,LightGBM,Equal weight,Sharpe,-0.1564123,-0.57615631,0.23901492,2024-01-03,2026-11-30,730
-training,own training months,"Ridge, average of the 11 models",,score,0.036976705,,,2008-01-31,2022-10-31,178
-training,own training months,Ridge trained in December 2012,,score,0.044583065,,,2008-01-31,2012-10-31,58
-training,own training months,Ridge trained in December 2013,,score,0.044757352,,,2008-01-31,2013-10-31,70
-training,own training months,Ridge trained in December 2014,,score,0.040363132,,,2008-01-31,2014-10-31,82
-training,own training months,Ridge trained in December 2015,,score,0.044844263,,,2008-01-31,2015-10-30,94
-training,own training months,Ridge trained in December 2016,,score,0.033818118,,,2008-01-31,2016-10-31,106
-training,own training months,Ridge trained in December 2017,,score,0.037695872,,,2008-01-31,2017-10-31,118
-training,own training months,Ridge trained in December 2018,,score,0.034246199,,,2008-01-31,2018-10-31,130
-training,own training months,Ridge trained in December 2019,,score,0.03632229,,,2008-01-31,2019-10-31,142
-training,own training months,Ridge trained in December 2020,,score,0.032382584,,,2008-01-31,2020-10-30,154
-training,own training months,Ridge trained in December 2021,,score,0.030042707,,,2008-01-31,2021-10-29,166
-training,own training months,Ridge trained in December 2022,,score,0.027688176,,,2008-01-31,2022-10-31,178
+part,period,name,minus,measure,value,low,high,low_95,high_95,first,last,count
+winners,2013 to 2023,Ridge,,score,0.00066002606,-0.018193991,0.019417563,-0.022232928,0.0228916,2012-12-31,2023-10-31,131
+winners,2013 to 2023,LightGBM,,score,0.0096620964,-0.0060271809,0.024727882,-0.0089768025,0.027255277,2012-12-31,2023-10-31,131
+winners,2024 to 2026,Ridge,,score,0.0034100386,-0.022495124,0.029760695,-0.027556521,0.034660682,2023-12-29,2026-09-30,34
+winners,2024 to 2026,LightGBM,,score,0.009857969,-0.0093578964,0.029446454,-0.013226067,0.033230903,2023-12-29,2026-09-30,34
+danger,2013 to 2023,Ridge (22 inputs),,score,0.70109373,0.68640799,0.7161514,0.68338987,0.71873554,2012-12-31,2023-10-31,131
+danger,2013 to 2023,Ridge (10 old inputs),,score,0.66447605,0.6479156,0.68135721,0.64445575,0.68423496,2012-12-31,2023-10-31,131
+danger,2013 to 2023,LightGBM (22 inputs),,score,0.70790209,0.69382871,0.72241135,0.69101666,0.72488967,2012-12-31,2023-10-31,131
+danger,2013 to 2023,Same as last year,,score,0.64691749,0.63132894,0.6626415,0.62871995,0.66557981,2012-12-31,2023-10-31,131
+danger,2013 to 2023,Standard formula (HAR),,score,0.66486301,0.64895822,0.68122164,0.64581667,0.68404877,2012-12-31,2023-10-31,131
+danger,2013 to 2023,Ridge (22 inputs),Standard formula (HAR),score,0.036230726,0.031074452,0.041202973,0.030082882,0.042091346,2012-12-31,2023-10-31,131
+danger,2013 to 2023,Ridge (10 old inputs),Standard formula (HAR),score,-0.00038695863,-0.0040127048,0.0032411703,-0.0046825444,0.0038966526,2012-12-31,2023-10-31,131
+danger,2013 to 2023,LightGBM (22 inputs),Standard formula (HAR),score,0.043039083,0.037711051,0.048427233,0.036694862,0.049428098,2012-12-31,2023-10-31,131
+danger,2013 to 2023,Same as last year,Standard formula (HAR),score,-0.017945513,-0.023046546,-0.013055239,-0.024110683,-0.012228662,2012-12-31,2023-10-31,131
+danger,2013 to 2023,LightGBM (22 inputs),Ridge (22 inputs),score,0.0068083575,0.0050150202,0.0087359338,0.004689931,0.0091302196,2012-12-31,2023-10-31,131
+danger,2024 to 2026,Ridge (22 inputs),,score,0.72361872,0.70260978,0.74590998,0.69900552,0.75042934,2023-12-29,2026-09-30,34
+danger,2024 to 2026,Ridge (10 old inputs),,score,0.6840822,0.66002764,0.70999017,0.65644199,0.71474029,2023-12-29,2026-09-30,34
+danger,2024 to 2026,LightGBM (22 inputs),,score,0.73158723,0.70996114,0.75430874,0.70631381,0.75877185,2023-12-29,2026-09-30,34
+danger,2024 to 2026,Same as last year,,score,0.67914716,0.65291192,0.70703625,0.64851533,0.71164349,2023-12-29,2026-09-30,34
+danger,2024 to 2026,Standard formula (HAR),,score,0.68650131,0.65889411,0.71688102,0.65447445,0.72251043,2023-12-29,2026-09-30,34
+danger,2024 to 2026,Ridge (22 inputs),Standard formula (HAR),score,0.03711741,0.028754748,0.045200597,0.027094696,0.046703888,2023-12-29,2026-09-30,34
+danger,2024 to 2026,Ridge (10 old inputs),Standard formula (HAR),score,-0.0024191129,-0.0086848305,0.0035842242,-0.0098839914,0.0045755075,2023-12-29,2026-09-30,34
+danger,2024 to 2026,LightGBM (22 inputs),Standard formula (HAR),score,0.04508592,0.036827802,0.052967654,0.035380299,0.05431653,2023-12-29,2026-09-30,34
+danger,2024 to 2026,Same as last year,Standard formula (HAR),score,-0.0073541526,-0.012796784,-0.0017495589,-0.013687552,-0.0007946661,2023-12-29,2026-09-30,34
+danger,2024 to 2026,LightGBM (22 inputs),Ridge (22 inputs),score,0.00796851,0.0062665611,0.009878073,0.0059929629,0.010236939,2023-12-29,2026-09-30,34
+industries,1950 to 1999,Ridge,,score,0.092025643,0.073956437,0.11024652,0.070190189,0.11406861,1949-12-31,1999-11-30,600
+industries,1950 to 1999,LightGBM,,score,0.086342183,0.070751379,0.10190011,0.06813375,0.10516347,1949-12-31,1999-11-30,600
+industries,2000 to 2026,Ridge,,score,0.02814451,0.0052108368,0.050884211,0.001299431,0.054864104,1999-12-31,2026-08-31,321
+industries,2000 to 2026,LightGBM,,score,0.021219722,0.0001522347,0.041850547,-0.0036739145,0.045807338,1999-12-31,2026-08-31,321
+industries,1950 to 1999 minus 2000 to 2026,Ridge,,score,0.063881133,0.03473909,0.092325142,0.028972835,0.097795602,1949-12-31,2026-08-31,921
+industries,1950 to 1999 minus 2000 to 2026,LightGBM,,score,0.065122461,0.039371629,0.090555276,0.034570005,0.095293979,1949-12-31,2026-08-31,921
+before costs,2013 to 2023,Ridge,,yearly return,0.113168,,,,,2013-01-03,2023-12-29,2767
+before costs,2013 to 2023,LightGBM,,yearly return,0.095870575,,,,,2013-01-03,2023-12-29,2767
+before costs,2013 to 2023,Momentum,,yearly return,0.13300924,,,,,2013-01-03,2023-12-29,2767
+before costs,2013 to 2023,Equal weight,,yearly return,0.12397651,,,,,2013-01-03,2023-12-29,2767
+before costs,2013 to 2023,SPY,,yearly return,0.13399477,,,,,2013-01-03,2023-12-29,2767
+before costs,2013 to 2023,RSP,,yearly return,0.11999953,,,,,2013-01-03,2023-12-29,2767
+before costs,2013 to 2023,Ridge,Equal weight,Sharpe,-0.13330097,-0.30411399,0.017420027,-0.33769789,0.050263608,2013-01-03,2023-12-29,2767
+before costs,2013 to 2023,LightGBM,Equal weight,Sharpe,-0.18874546,-0.36666577,-0.037126034,-0.40322196,-0.007036423,2013-01-03,2023-12-29,2767
+before costs,2024 to 2026,Ridge,,yearly return,0.11158795,,,,,2024-01-03,2026-11-30,730
+before costs,2024 to 2026,LightGBM,,yearly return,0.12029368,,,,,2024-01-03,2026-11-30,730
+before costs,2024 to 2026,Momentum,,yearly return,0.17896702,,,,,2024-01-03,2026-11-30,730
+before costs,2024 to 2026,Equal weight,,yearly return,0.13551294,,,,,2024-01-03,2026-11-30,730
+before costs,2024 to 2026,SPY,,yearly return,0.17650844,,,,,2024-01-03,2026-11-30,730
+before costs,2024 to 2026,RSP,,yearly return,0.13472655,,,,,2024-01-03,2026-11-30,730
+before costs,2024 to 2026,Ridge,Equal weight,Sharpe,-0.23755944,-0.71878032,0.19063458,-0.81940886,0.26665775,2024-01-03,2026-11-30,730
+before costs,2024 to 2026,LightGBM,Equal weight,Sharpe,-0.1564123,-0.57615631,0.23901492,-0.6605462,0.32013921,2024-01-03,2026-11-30,730
+after costs,2013 to 2023,Ridge,Equal weight,Sharpe,-0.25766749,-0.43791511,-0.10482884,-0.47628796,-0.072263141,2013-01-03,2023-12-29,2767
+after costs,2013 to 2023,LightGBM,Equal weight,Sharpe,-0.35148332,-0.54319196,-0.1951572,-0.58207805,-0.16556837,2013-01-03,2023-12-29,2767
+after costs,2024 to 2026,Ridge,Equal weight,Sharpe,-0.37262151,-0.86656144,0.057636436,-0.97405264,0.13087681,2024-01-03,2026-11-30,730
+after costs,2024 to 2026,LightGBM,Equal weight,Sharpe,-0.35047358,-0.78886061,0.042145133,-0.87483126,0.11734785,2024-01-03,2026-11-30,730
+industries before costs,1950 to 1999,Ridge,,yearly return,0.195,,,,,1950-01-04,1999-12-31,12668
+industries before costs,1950 to 1999,LightGBM,,yearly return,0.196,,,,,1950-01-04,1999-12-31,12668
+industries before costs,1950 to 1999,Momentum over 6 months,,yearly return,0.1606983,,,,,1950-01-04,1999-12-31,12668
+industries before costs,1950 to 1999,Momentum over 12 months,,yearly return,0.19000369,,,,,1950-01-04,1999-12-31,12668
+industries before costs,1950 to 1999,Equal weight,,yearly return,0.13025269,,,,,1950-01-04,1999-12-31,12668
+industries before costs,2000 to 2026,Ridge,,yearly return,0.115,,,,,2000-01-04,2026-10-30,6747
+industries before costs,2000 to 2026,LightGBM,,yearly return,0.109,,,,,2000-01-04,2026-10-30,6747
+industries before costs,2000 to 2026,Momentum over 6 months,,yearly return,0.11866701,,,,,2000-01-04,2026-10-30,6747
+industries before costs,2000 to 2026,Momentum over 12 months (added later),,yearly return,0.12404511,,,,,2000-01-04,2026-10-30,6747
+industries before costs,2000 to 2026,Equal weight,,yearly return,0.10346897,,,,,2000-01-04,2026-10-30,6747
+industries after costs,1950 to 1999,Ridge,Equal weight,Sharpe,0.28343798,0.16627214,0.40370071,0.14592424,0.4289868,1950-01-04,1999-12-31,12668
+industries after costs,2000 to 2026,Ridge,Equal weight,Sharpe,-0.037301291,-0.19172088,0.1115614,-0.22119361,0.13627267,2000-01-04,2026-10-30,6747
+industries after costs,2000 to 2026,Momentum over 12 months (added later),,yearly return,0.11080367,,,,,2000-01-04,2026-10-30,6747
+industries after costs,2000 to 2026,Momentum over 12 months (added later),,Sharpe,0.50941451,,,,,2000-01-04,2026-10-30,6747
+industries after costs,2000 to 2026,Momentum over 12 months (added later),,worst fall,-0.56844906,,,,,2000-01-04,2026-10-30,6747
+industries after costs,2000 to 2026,Momentum over 12 months (added later),Equal weight,Sharpe,0.0083488907,-0.15275256,0.15956833,-0.18341155,0.19004806,2000-01-04,2026-10-30,6747
+training,own training months,"Ridge, average of the 11 models",,score,0.036976705,,,,,2008-01-31,2022-10-31,178
+training,own training months,Ridge trained in December 2012,,score,0.044583065,,,,,2008-01-31,2012-10-31,58
+training,own training months,Ridge trained in December 2013,,score,0.044757352,,,,,2008-01-31,2013-10-31,70
+training,own training months,Ridge trained in December 2014,,score,0.040363132,,,,,2008-01-31,2014-10-31,82
+training,own training months,Ridge trained in December 2015,,score,0.044844263,,,,,2008-01-31,2015-10-30,94
+training,own training months,Ridge trained in December 2016,,score,0.033818118,,,,,2008-01-31,2016-10-31,106
+training,own training months,Ridge trained in December 2017,,score,0.037695872,,,,,2008-01-31,2017-10-31,118
+training,own training months,Ridge trained in December 2018,,score,0.034246199,,,,,2008-01-31,2018-10-31,130
+training,own training months,Ridge trained in December 2019,,score,0.03632229,,,,,2008-01-31,2019-10-31,142
+training,own training months,Ridge trained in December 2020,,score,0.032382584,,,,,2008-01-31,2020-10-30,154
+training,own training months,Ridge trained in December 2021,,score,0.030042707,,,,,2008-01-31,2021-10-29,166
+training,own training months,Ridge trained in December 2022,,score,0.027688176,,,,,2008-01-31,2022-10-31,178

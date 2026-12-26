@@ -92,10 +92,11 @@ def test_nothing_after_january_2000_comes_out_unless_the_final_run_asks_for_it(d
         IND.load_groups(True)                                   # it has to be written out: final=True
 
 
-def test_no_other_script_opens_the_locked_years(scripts):
+def test_only_the_final_run_and_the_papers_simple_rules_open_the_locked_years(scripts):
     asks = re.compile(r"load_groups\([^)]*final\s*=(?!\s*False)")
-    asking = [name for name, code in scripts().items() if asks.search(code)]
-    assert asking == ["mvm/experiments/industries.py"]          # only with --final
+    asking = {name: len(asks.findall(code)) for name, code in scripts().items() if asks.search(code)}
+    assert asking == {"mvm/experiments/industries.py": 1,       # only with --final
+                      "mvm/experiments/paper_numbers.py": 1}    # with no model: test_paper_numbers.py checks that
     reads_the_file = [name for name, code in scripts().items() if "49_Industry" in code or "GROUPS_URL" in code]
     assert reads_the_file == ["mvm/experiments/industries.py"]  # nobody goes around the lock
 

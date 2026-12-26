@@ -11,8 +11,10 @@ its returns cover January 1950 to December 1999. The final run goes on from ther
 the last day of the saved file, 30 October 2026. Its last decision, 30 September 2026, is held but not
 scored, because its result came one trading day after the file ends.
 
-The lock: load_groups() returns nothing after 31 January 2000 unless final=True, which only the final run
-asks for. January 2000 is open only to finish the result of experiment 9's last decision.
+The lock: load_groups() returns nothing after 31 January 2000 unless final=True. Only the final run asks for
+that and, since 26 December 2026, paper_numbers.py. It works out the simple rules on those years for the paper,
+with no model, and was written after every other result was known. January 2000 is open only to finish the
+result of experiment 9's last decision.
 
 What is different from the stocks:
     prices    are built from the returns; a day without a return has no price
@@ -82,7 +84,8 @@ LONGER = "Momentum, 12 months (with costs)"
 
 def load_groups(*, final: bool = False) -> pd.DataFrame:
     """What each group earned every day, in decimals: one column per group, NaN where the file has no
-    return. Nothing after 31 January 2000 unless final=True, which only the one-off final run asks for."""
+    return. Nothing after 31 January 2000 unless final=True, which only the one-off final run asks for, and
+    paper_numbers.py for the simple rules."""
     text = D.french_text(GROUPS_URL)
     if TABLE not in re.split(r"(?m)^\d{8},", text, maxsplit=1)[0]:
         raise ValueError(f"the first table in {GROUPS_URL} is not '{TABLE}'")
@@ -351,7 +354,7 @@ def run_and_save(first: str, last: str, end: str, note: str, folder=None, openin
     """The study on the real returns, for the decisions from first to last: saved, then printed.
 
     Without a folder it is the next numbered experiment. With one (the final run and its rehearsal), the returns
-    stop on the last day held. Only the final run opens the years after the lock.
+    stop on the last day held. Of these, only the final run opens the years after the lock.
     """
     returns, source = load_groups(final=final), D.french_text(GROUPS_URL)
     if folder:
