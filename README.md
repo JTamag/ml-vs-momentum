@@ -454,6 +454,10 @@ The rest of the code is in `mvm/`:
                     `--momentum-12` holds momentum over 12 months against them in 1950 to 1999
 - `with_financials.py`  ridge and LightGBM on S&P 500 stocks with those five inputs, against the same models
                     without them, 2016 to 2023, and once on January 2024 to November 2026 (`--final`)
+- `paper_numbers.py`  the paper's numbers that no other file shows, with 90% ranges, from the saved results:
+                    average scores, how far the industries' scores fell, returns before costs, and ridge's score
+                    on its own training months, the only part that needs the price files. They are in
+                    `results/paper_numbers.csv`
 
 Everything else:
 - `log.md`          every idea tried, its result and whether it was kept
